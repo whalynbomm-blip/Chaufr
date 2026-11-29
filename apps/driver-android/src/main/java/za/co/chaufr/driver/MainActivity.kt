@@ -142,6 +142,7 @@ private fun DriverHome() {
           when(selectedSection) {
             "Home" -> {
               DriverAvailabilityCard()
+              DriverMapPanel()
               AvailableTripsCard()
               DriverCurrentTripCard()
             }
