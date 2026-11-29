@@ -220,7 +220,7 @@ private fun PassengerHome() {
                     Text("CHAUFR", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                     Text("PASSENGER MENU", color = Color(0xFFB8C7DA), fontSize = 10.sp, letterSpacing = 1.3.sp)
                 }
-                listOf("Home", "My Trips", "Rewards", "Safety", "More").forEach { section ->
+                listOf("Home", "Booking", "My Trips", "Rewards", "Safety", "More").forEach { section ->
                     NavigationDrawerItem(
                         label = { Text(section, fontWeight = if (selectedSection == section) FontWeight.Bold else FontWeight.Medium) },
                         selected = selectedSection == section,
@@ -252,6 +252,29 @@ private fun PassengerHome() {
             }
             Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 if (selectedSection == "Home") {
+                    Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text("Start your journey", color = ChaufrNavy, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Your Chaufr booking has its own space, with the map, fare details and ride choices together.", color = ChaufrMuted, fontSize = 13.sp)
+                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("BOOK A RIDE", color = ChaufrBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text("Choose your pickup, destination and ride experience.", color = ChaufrNavy, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Button(onClick = { selectedSection = "Booking" }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                                    Text("Open booking")
+                                }
+                            }
+                        }
+                        if (activePassengerTripId != null) {
+                            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text("ACTIVE RIDE", color = ChaufrBlue, fontWeight = FontWeight.Bold)
+                                    Text("Your current trip is being monitored. Open My Trips for its live status and safety controls.", color = ChaufrMuted, fontSize = 12.sp)
+                                    OutlinedButton(onClick = { selectedSection = "My Trips" }, modifier = Modifier.fillMaxWidth()) { Text("View my trip") }
+                                }
+                            }
+                        }
+                    }
+                } else if (selectedSection == "Booking") {
             Column(
                 modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF101C2C), Color(0xFF1D3B61), Color(0xFF2878F0)))).padding(horizontal = 22.dp, vertical = 27.dp)
             ) {
