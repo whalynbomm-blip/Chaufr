@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { createPaystackService, createDriverVerificationService } from "./financial-identity-service.mjs";
 
-test("Paystack remains disabled unless the owner explicitly enables server-side payments", async () => {
+test("signed Paystack webhooks remain available for reconciliation while new payments are disabled", async () => {
   let queried = false;
   const secretKey = "configured_but_not_activated";
   const service = createPaystackService({ query: async () => { queried = true; return { rows: [], rowCount: 0 }; } }, {
@@ -12,11 +12,9 @@ test("Paystack remains disabled unless the owner explicitly enables server-side 
   });
   const raw = Buffer.from(JSON.stringify({ event: "ping", data: { id: 321, reference: "chf_disabled" } }));
   const signature = createHmac("sha512", secretKey).update(raw).digest("hex");
-  await assert.rejects(
-    () => service.handleWebhook(raw, signature),
-    (error) => error.status === 503 && /payments are disabled/i.test(error.message),
-  );
-  assert.equal(queried, false);
+  const result = await service.handleWebhook(raw, signature);
+  assert.equal(result.received, true);
+  assert.equal(queried, true);
 });
 
 test("disabled payment operations fail before creating intents, refunds or payouts", async () => {
