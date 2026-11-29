@@ -24,7 +24,7 @@ function fakePool(candidateRows) {
   return { connect: async () => client, calls };
 }
 
-test("dispatch selects the shortest traffic-aware ETA, not the closest straight-line driver", async () => {
+test("dispatch selects the shortest OpenStreetMap road ETA, not the closest straight-line driver", async () => {
   const pool = fakePool([
     { driver_user_id: "driver-near", latitude: -33.91, longitude: 18.41, distance_km: "1.0" },
     { driver_user_id: "driver-fast", latitude: -33.92, longitude: 18.42, distance_km: "1.8" },
