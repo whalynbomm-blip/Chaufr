@@ -29,7 +29,8 @@ Set secrets and fare configuration only in the hosting provider's private enviro
 
 | Variable | Purpose |
 |---|---|
-| `PORT` | Port supplied by the host (usually injected automatically) |\n| `CHAUFR_PAYMENTS_ENABLED` | Must remain `false` or unset during core development; set to `true` only after owner approval and successful payment sandbox acceptance |
+| `PORT` | Port supplied by the host (usually injected automatically) |
+| `CHAUFR_PAYMENTS_ENABLED` | Must remain `false` or unset during core development; set to `true` only after owner approval and successful payment sandbox acceptance |
 | `DATABASE_URL` | Managed PostgreSQL connection string |
 | `DB_SSL` | Set `true` when the database provider requires TLS |
 | `VEHICLE_DATA_ENCRYPTION_KEY` | Private base64-encoded 32-byte key for encrypted driver vehicle/licence data |
