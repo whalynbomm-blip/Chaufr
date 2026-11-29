@@ -1,9 +1,8 @@
 package za.co.chaufr.passenger
 
-import android.app.Activity
-import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Context
+import android.os.Bundle
+import android.view.ViewGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,81 +13,94 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.libraries.places.api.model.Place
-import com.google.android.libraries.places.widget.Autocomplete
-import com.google.android.libraries.places.widget.model.AutocompleteActivityMode
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.Polyline
-import com.google.maps.android.compose.rememberCameraPositionState
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.annotations.PolylineOptions
+import java.net.HttpURLConnection
+import java.net.URLEncoder
+import java.net.URL
+
+data class ChaufrLatLng(val latitude: Double, val longitude: Double) {
+    fun toMapLibre() = LatLng(latitude, longitude)
+}
+
+private data class OSMPlace(val label: String, val point: ChaufrLatLng)
 
 @Composable
 fun GoogleMapsRoutePicker(
-    pickup: LatLng?,
-    destination: LatLng?,
+    pickup: ChaufrLatLng?,
+    destination: ChaufrLatLng?,
     encodedRoute: String?,
-    driverLocation: LatLng? = null,
-    onPickupSelected: (String, LatLng) -> Unit,
-    onDestinationSelected: (String, LatLng) -> Unit
+    driverLocation: ChaufrLatLng? = null,
+    onPickupSelected: (String, ChaufrLatLng) -> Unit,
+    onDestinationSelected: (String, ChaufrLatLng) -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    val apiKeyReady = BuildConfig.GOOGLE_MAPS_API_KEY.isNotBlank()
-    val capeTown = LatLng(-33.9249, 18.4241)
-    val camera = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(capeTown, 11f)
-    }
-    LaunchedEffect(driverLocation) {
-        driverLocation?.let { camera.animate(CameraUpdateFactory.newLatLngZoom(it, 14f)) }
+    var mapView by remember { mutableStateOf<MapView?>(null) }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var mapError by remember { mutableStateOf("") }
+    var searchText by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<OSMPlace>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var selectingPickup by remember { mutableStateOf(true) }
+    var selectionMessage by remember { mutableStateOf("Choose pickup, then destination. You can also tap the map.") }
+
+    LaunchedEffect(Unit) {
+        try { MapLibre.getInstance(context) }
+        catch (error: Exception) { mapError = "Map could not start. Check your internet connection and try again." }
     }
 
-    fun openPlaceSearch(launcher: (Intent) -> Unit) {
-        if (!apiKeyReady) return
-        val fields = listOf(Place.Field.ID, Place.Field.NAME, Place.Field.ADDRESS, Place.Field.LAT_LNG)
-        launcher(
-            Autocomplete.IntentBuilder(AutocompleteActivityMode.OVERLAY, fields)
-                .setCountry("ZA")
-                .build(context)
-        )
+    DisposableEffect(lifecycleOwner, mapView) {
+        val view = mapView
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> view?.onStart()
+                Lifecycle.Event.ON_RESUME -> view?.onResume()
+                Lifecycle.Event.ON_PAUSE -> view?.onPause()
+                Lifecycle.Event.ON_STOP -> view?.onStop()
+                Lifecycle.Event.ON_DESTROY -> view?.onDestroy()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val pickupLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            val place = Autocomplete.getPlaceFromIntent(result.data!!)
-            val point = place.latLng
-            if (point != null) {
-                onPickupSelected(place.name ?: place.address ?: "Pickup selected", point)
-                scope.launch { camera.animate(CameraUpdateFactory.newLatLngZoom(point, 14f)) }
-            }
+    fun choose(place: OSMPlace) {
+        if (selectingPickup) {
+            onPickupSelected(place.label, place.point)
+            selectingPickup = false
+            selectionMessage = "Pickup selected. Now choose your destination."
+        } else {
+            onDestinationSelected(place.label, place.point)
+            selectionMessage = "Both locations selected. Preview your fare when ready."
         }
-    }
-    val destinationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            val place = Autocomplete.getPlaceFromIntent(result.data!!)
-            val point = place.latLng
-            if (point != null) {
-                onDestinationSelected(place.name ?: place.address ?: "Destination selected", point)
-                scope.launch { camera.animate(CameraUpdateFactory.newLatLngZoom(point, 12f)) }
-            }
-        }
+        searchText = place.label
+        searchResults = emptyList()
+        map?.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(place.point.toMapLibre(), 14.0))
     }
 
     Card(
@@ -98,55 +110,116 @@ fun GoogleMapsRoutePicker(
     ) {
         Column(
             modifier = Modifier.padding(13.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Text("MAP & LOCATIONS", color = Color(0xFF101C2C), fontWeight = FontWeight.Bold)
-            if (apiKeyReady) {
-                GoogleMap(
-                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                    cameraPositionState = camera
-                ) {
-                    pickup?.let { Marker(state = MarkerState(it), title = "Pickup") }
-                    destination?.let { Marker(state = MarkerState(it), title = "Destination") }
-                    driverLocation?.let { Marker(state = MarkerState(it), title = "Your driver", snippet = "Recent location update") }
-                    encodedRoute?.let { encoded ->
-                        val routePoints = decodeGooglePolyline(encoded)
-                        if (routePoints.size > 1) Polyline(points = routePoints, color = Color(0xFF2878F0), width = 8f)
-                    }
-                }
-                if (driverLocation != null) {
-                    Text(
-                        "Your driver’s location is updating automatically while they are online.",
-                        color = Color(0xFF16865B),
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        modifier = Modifier.weight(1f),
-                        onClick = { openPlaceSearch { pickupLauncher.launch(it) } }
-                    ) { Text(if (pickup == null) "Choose pickup" else "Change pickup") }
-                    Button(
-                        modifier = Modifier.weight(1f),
-                        onClick = { openPlaceSearch { destinationLauncher.launch(it) } }
-                    ) { Text(if (destination == null) "Choose destination" else "Change destination") }
-                }
-                Text(
-                    "Choose both points using Google Places. Chaufr calculates the driving route and traffic-aware estimate before showing your fixed fare.",
-                    color = Color(0xFF718096)
-                )
-            } else {
-                Text(
-                    "Google Maps is configured in the app. Add your restricted Google Maps Android API key as the Gradle property chaufrGoogleMapsApiKey to enable the map and address search.",
-                    color = Color(0xFF718096)
-                )
+            Text("OPENSTREETMAP LOCATIONS", color = Color(0xFF101C2C), fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = selectingPickup, onClick = { selectingPickup = true; selectionMessage = "Tap the map or search for your pickup." }, label = { Text("Set pickup") })
+                FilterChip(selected = !selectingPickup, onClick = { selectingPickup = false; selectionMessage = "Tap the map or search for your destination." }, label = { Text("Set destination") })
             }
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().height(235.dp),
+                factory = { ctx ->
+                    MapView(ctx).also { view ->
+                        mapView = view
+                        view.onCreate(Bundle())
+                        view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                        view.getMapAsync { liveMap ->
+                            map = liveMap
+                            liveMap.setStyle("https://tiles.openfreemap.org/styles/liberty") {
+                                liveMap.cameraPosition = CameraPosition.Builder()
+                                    .target(LatLng(-33.9249, 18.4241)).zoom(10.5).build()
+                                liveMap.setOnMapClickListener { tapped ->
+                                    scope.launch {
+                                        try {
+                                            val place = reverseGeocode(tapped.latitude, tapped.longitude)
+                                            choose(OSMPlace(place, ChaufrLatLng(tapped.latitude, tapped.longitude)))
+                                        } catch (_: Exception) {
+                                            mapError = "Could not identify that place. Search for an address or try again when connected."
+                                        }
+                                    }
+                                    true
+                                }
+                            }
+                        }
+                    }
+                },
+                update = { }
+            )
+            LaunchedEffect(map, pickup, destination, driverLocation, encodedRoute) {
+                val liveMap = map ?: return@LaunchedEffect
+                liveMap.clear()
+                pickup?.let { liveMap.addMarker(MarkerOptions().position(it.toMapLibre()).title("Pickup")) }
+                destination?.let { liveMap.addMarker(MarkerOptions().position(it.toMapLibre()).title("Destination")) }
+                driverLocation?.let { liveMap.addMarker(MarkerOptions().position(it.toMapLibre()).title("Your driver")) }
+                val points = encodedRoute?.let(::decodePolyline).orEmpty()
+                if (points.size > 1) liveMap.addPolyline(PolylineOptions().addAll(points.map { it.toMapLibre() }).color(0xFF2878F0.toInt()).width(5f))
+            }
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(if (selectingPickup) "Search pickup address" else "Search destination address") },
+                singleLine = true
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        searching = true
+                        mapError = ""
+                        try { searchResults = searchPlaces(searchText) }
+                        catch (_: Exception) { mapError = "Address search is unavailable. Check your connection or tap the map to choose a point." }
+                        finally { searching = false }
+                    }
+                },
+                enabled = searchText.isNotBlank() && !searching,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (searching) "Searching…" else "Search address") }
+            searchResults.forEach { result ->
+                Button(onClick = { choose(result) }, modifier = Modifier.fillMaxWidth()) { Text(result.label, maxLines = 2) }
+            }
+            Text(selectionMessage, color = Color(0xFF718096))
+            if (mapError.isNotBlank()) {
+                Text(mapError, color = Color(0xFFB3261E), fontWeight = FontWeight.SemiBold)
+            }
+            if (driverLocation != null) {
+                Text("Your driver’s latest shared location is shown on the map.", color = Color(0xFF16865B))
+            }
+            Text("Map data © OpenStreetMap contributors · MapLibre · Address search uses OpenStreetMap Nominatim.", color = Color(0xFF718096))
         }
     }
 }
 
-private fun decodeGooglePolyline(encoded: String): List<LatLng> {
-    val points = mutableListOf<LatLng>()
+private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Dispatchers.IO) {
+    val encoded = URLEncoder.encode(query, "UTF-8")
+    val connection = URL("https://nominatim.openstreetmap.org/search?q=$encoded&format=jsonv2&limit=5&countrycodes=za").openConnection() as HttpURLConnection
+    connection.connectTimeout = 8000
+    connection.readTimeout = 10000
+    connection.setRequestProperty("User-Agent", "ChaufrAndroid/1.0 (openstreetmap address search)")
+    try {
+        val json = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        (0 until json.length()).mapNotNull { index ->
+            val item = json.optJSONObject(index) ?: return@mapNotNull null
+            val lat = item.optString("lat").toDoubleOrNull() ?: return@mapNotNull null
+            val lon = item.optString("lon").toDoubleOrNull() ?: return@mapNotNull null
+            OSMPlace(item.optString("display_name"), ChaufrLatLng(lat, lon))
+        }
+    } finally { connection.disconnect() }
+}
+
+private suspend fun reverseGeocode(latitude: Double, longitude: Double): String = withContext(Dispatchers.IO) {
+    val connection = URL("https://nominatim.openstreetmap.org/reverse?lat=$latitude&lon=$longitude&format=jsonv2").openConnection() as HttpURLConnection
+    connection.connectTimeout = 8000
+    connection.readTimeout = 10000
+    connection.setRequestProperty("User-Agent", "ChaufrAndroid/1.0 (openstreetmap address search)")
+    try {
+        val json = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        json.optString("display_name").ifBlank { "Selected map location" }
+    } finally { connection.disconnect() }
+}
+
+private fun decodePolyline(encoded: String): List<ChaufrLatLng> {
+    val points = mutableListOf<ChaufrLatLng>()
     var index = 0
     var latitude = 0
     var longitude = 0
@@ -161,7 +234,6 @@ private fun decodeGooglePolyline(encoded: String): List<LatLng> {
             shift += 5
         } while (byte >= 0x20)
         latitude += if ((result and 1) != 0) (result shr 1).inv() else result shr 1
-
         result = 0
         shift = 0
         do {
@@ -171,7 +243,7 @@ private fun decodeGooglePolyline(encoded: String): List<LatLng> {
             shift += 5
         } while (byte >= 0x20)
         longitude += if ((result and 1) != 0) (result shr 1).inv() else result shr 1
-        points.add(LatLng(latitude / 100000.0, longitude / 100000.0))
+        points.add(ChaufrLatLng(latitude / 100000.0, longitude / 100000.0))
     }
     return points
 }
