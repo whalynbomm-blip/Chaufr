@@ -384,3 +384,90 @@ test("passenger cancellation withdraws pending driver offers and notifies offere
   assert.deepEqual(withdrawal.params, [tripId]);
   assert.deepEqual(notifications.map((item) => item.userId), ["driver-1", "driver-2"]);
 });
+
+
+test("assigned driver can start an accepted trip and the state change is recorded", async () => {
+  const statements = [];
+  const trip = {
+    id: "123e4567-e89b-12d3-a456-426614174000",
+    pickup_label: "Pinelands",
+    destination_label: "Cape Town CBD",
+    quoted_total: "100.00",
+    driver_earnings: "88.00",
+    started_at: "2026-11-29T08:00:00.000Z",
+  };
+  const client = {
+    async query(sql, params = []) {
+      const statement = String(sql);
+      statements.push({ statement, params });
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(statement)) return { rowCount: 0, rows: [] };
+      if (statement.includes("UPDATE trips SET status = 'in_progress'")) {
+        assert.equal(params[1], "driver-1");
+        return { rowCount: 1, rows: [trip] };
+      }
+      if (statement.includes("INSERT INTO trip_events")) return { rowCount: 1, rows: [] };
+      throw new Error("Unexpected query: " + statement);
+    },
+    release() {},
+  };
+  const service = createTripService({ connect: async () => client, query: async () => ({ rows: [] }) }, { dailyActivationFee: 30 });
+  const result = await service.startTrip({ id: "driver-1", role: "driver" }, trip.id);
+  assert.equal(result.status, "in_progress");
+  assert.equal(result.passengerFare, 100);
+  assert.equal(result.expectedDriverEarnings, 88);
+  assert.ok(statements.some((call) => call.statement === "COMMIT"));
+  assert.ok(statements.some((call) => call.statement.includes("'started'")));
+});
+
+test("trip completion records reward ticket once within the guarded completion transaction", async () => {
+  const statements = [];
+  const trip = {
+    id: "123e4567-e89b-12d3-a456-426614174000",
+    quoted_total: "100.00",
+    driver_earnings: "88.00",
+    completed_at: "2026-11-29T08:30:00.000Z",
+    commission_earned_at: "2026-11-29T08:30:00.000Z",
+  };
+  const client = {
+    async query(sql, params = []) {
+      const statement = String(sql);
+      statements.push({ statement, params });
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(statement)) return { rowCount: 0, rows: [] };
+      if (statement.includes("UPDATE trips SET status = 'completed'")) return { rowCount: 1, rows: [trip] };
+      if (statement.includes("SELECT passenger_user_id FROM trips")) return { rowCount: 1, rows: [{ passenger_user_id: "passenger-1" }] };
+      if (statement.includes("INSERT INTO trip_events") ||
+          statement.includes("INSERT INTO financial_ledger") ||
+          statement.includes("INSERT INTO passenger_reward_accounts") ||
+          statement.includes("INSERT INTO passenger_reward_ledger") ||
+          statement.includes("UPDATE passenger_reward_redemptions")) return { rowCount: 1, rows: [] };
+      throw new Error("Unexpected query: " + statement);
+    },
+    release() {},
+  };
+  const service = createTripService({ connect: async () => client, query: async () => ({ rows: [] }) }, { dailyActivationFee: 30 });
+  const result = await service.completeTrip({ id: "driver-1", role: "driver" }, trip.id);
+  assert.equal(result.status, "completed");
+  assert.equal(result.driverEarnings, 88);
+  assert.equal(result.commissionRecorded, true);
+  assert.ok(statements.some((call) => call.statement.includes("payment_status='paid'")));
+  assert.ok(statements.some((call) => call.statement.includes("tickets_balance = passenger_reward_accounts.tickets_balance + 1")));
+  assert.ok(statements.some((call) => call.statement.includes("ON CONFLICT (trip_id, entry_type) DO NOTHING")));
+  assert.ok(statements.some((call) => call.statement === "COMMIT"));
+});
+
+test("a driver cannot start a trip assigned to another driver", async () => {
+  const client = {
+    async query(sql) {
+      const statement = String(sql);
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(statement)) return { rowCount: 0, rows: [] };
+      if (statement.includes("UPDATE trips SET status = 'in_progress'")) return { rowCount: 0, rows: [] };
+      throw new Error("Unexpected query: " + statement);
+    },
+    release() {},
+  };
+  const service = createTripService({ connect: async () => client, query: async () => ({ rows: [] }) }, { dailyActivationFee: 30 });
+  await assert.rejects(
+    service.startTrip({ id: "wrong-driver", role: "driver" }, "123e4567-e89b-12d3-a456-426614174000"),
+    (error) => error.status === 409 && /assigned driver/i.test(error.message),
+  );
+});
