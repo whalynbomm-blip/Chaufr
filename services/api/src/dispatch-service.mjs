@@ -223,7 +223,6 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
       estimatedPickupMinutes: Number.isFinite(selectedCandidate.eta_seconds) ? Math.ceil(selectedCandidate.eta_seconds / 60) : null,
       rankingMethod,
       fairMatchScore: matchDetails?.score,
-      estimatedNetZar: selectedCandidate.estimated_net_zar,
     };
   } catch (error) {
     await client.query("ROLLBACK");
