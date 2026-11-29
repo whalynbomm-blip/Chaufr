@@ -141,7 +141,7 @@ fun OpenStreetMapRoutePicker(
                             liveMap.setStyle("https://tiles.openfreemap.org/styles/liberty") {
                                 liveMap.cameraPosition = CameraPosition.Builder()
                                     .target(LatLng(-33.9249, 18.4241)).zoom(10.5).build()
-                                liveMap.setOnMapClickListener { tapped ->
+                                liveMap.addOnMapClickListener { tapped ->
                                     scope.launch {
                                         try {
                                             val place = reverseGeocode(tapped.latitude, tapped.longitude)
