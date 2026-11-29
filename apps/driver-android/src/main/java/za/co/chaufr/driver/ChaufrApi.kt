@@ -182,7 +182,7 @@ object ChaufrApi {
         baseUrl: String, method: String, path: String,
         payload: JSONObject? = null, token: String? = null
     ): JSONObject = withContext(Dispatchers.IO) {
-        require(baseUrl.startsWith("https://") || baseUrl.startsWith("http://10.0.2.2")) {
+        require(baseUrl.startsWith("https://")) {
             "Configure a secure Chaufr API URL before using account services."
         }
         val connection = (URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
@@ -228,7 +228,7 @@ object ChaufrApi {
         durationMinutes: Double,
         vehicleCategory: String
     ): JSONObject = withContext(Dispatchers.IO) {
-        require(baseUrl.startsWith("https://") || baseUrl.startsWith("http://10.0.2.2")) {
+        require(baseUrl.startsWith("https://")) {
             "Configure a secure Chaufr API URL before requesting live fares."
         }
         val connection = (URL(baseUrl.trimEnd('/') + "/v1/fare-quotes").openConnection() as HttpURLConnection).apply {
