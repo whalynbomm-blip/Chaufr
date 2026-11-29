@@ -71,6 +71,7 @@ fun DriverLiveTripMap(trip: JSONObject) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("LIVE NAVIGATION", color = Color(0xFF14243A), fontWeight = FontWeight.Bold)
             OpenMapLibreTripView(pickup, destination, driverPoint, points)
+            Text("If map tiles are unavailable, use the pickup and destination details and follow road signs. Reconnect and try again.", color = Color(0xFF64748B))
             if (!mapHasInternet) Text("Map unavailable offline. Your pickup, destination and trip details remain visible; reconnect to load map tiles.", color = Color(0xFFB45309), fontWeight = FontWeight.SemiBold)
 
             Text(if (status == "accepted" || status == "driver_arriving") "Navigate to pickup" else "Navigate to destination", color = Color(0xFF14243A), fontWeight = FontWeight.SemiBold)
