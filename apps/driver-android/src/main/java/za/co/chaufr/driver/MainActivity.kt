@@ -97,7 +97,7 @@ private fun DriverHome() {
           Text("DRIVER PARTNER MENU", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
         }
         HorizontalDivider()
-        listOf("Home", "My Trips", "Earnings", "Safety", "More").forEach { section ->
+        listOf("Home", "Offers", "My Trips", "Earnings", "Safety", "More").forEach { section ->
           NavigationDrawerItem(
             label = { Text(section, fontWeight = if (selectedSection == section) FontWeight.Bold else FontWeight.Medium) },
             selected = selectedSection == section,
@@ -135,20 +135,29 @@ private fun DriverHome() {
             Text("TEST BUILD", color = Color(0xFF9FC4FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
           }
           Spacer(Modifier.height(18.dp))
-          Text(when(selectedSection) { "Home" -> "Ready to roll?"; "My Trips" -> "Your trips"; "Earnings" -> "Your earnings"; "Safety" -> "Safety centre"; else -> "Driver tools" }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-          Text(when(selectedSection) { "Home" -> "Your next great trip starts here."; "My Trips" -> "Manage current and scheduled journeys."; "Earnings" -> "Track completed trips and earnings."; "Safety" -> "Safety tools for every journey."; else -> "Your profile, vehicle and preferences." }, color = Color(0xFFB8C7DA), fontSize = 13.sp)
+          Text(when(selectedSection) { "Home" -> "Ready to roll?"; "Offers" -> "Your ride offers"; "My Trips" -> "Your trips"; "Earnings" -> "Your earnings"; "Safety" -> "Safety centre"; else -> "Driver tools" }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+          Text(when(selectedSection) { "Home" -> "Your next great trip starts here."; "Offers" -> "Review the route, time and estimated take-home before deciding."; "My Trips" -> "Manage current and scheduled journeys."; "Earnings" -> "Track completed trips and earnings."; "Safety" -> "Safety tools for every journey."; else -> "Your profile, vehicle and preferences." }, color = Color(0xFFB8C7DA), fontSize = 13.sp)
         }
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
           when(selectedSection) {
             "Home" -> {
               DriverAvailabilityCard()
               DriverMapPanel()
-              AvailableTripsCard()
               DriverCurrentTripCard()
+            }
+            "Offers" -> {
+              Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                  Text("YOUR PERSONAL OFFER DESK", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                  Text("Each assigned offer shows pickup, destination, estimated distance and duration, driver earnings after commission, vehicle costs and estimated net return.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                  Text("Review offers only when safely parked. Accepting locks the fare and assigns the trip to you.", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+              }
+              DriverMapPanel()
+              AvailableTripsCard()
             }
             "My Trips" -> {
               DriverCurrentTripCard()
-              AvailableTripsCard()
               Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                 Column(Modifier.padding(16.dp)) {
                   Text("SCHEDULED PICKUPS", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
