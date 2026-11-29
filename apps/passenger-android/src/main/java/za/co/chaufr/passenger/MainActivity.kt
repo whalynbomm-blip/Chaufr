@@ -359,7 +359,7 @@ private fun PassengerHome() {
                         Button(
                             onClick = {
                                 if (pickupPoint == null || destinationPoint == null) {
-                                    message = "Choose both pickup and destination on the Google map."
+                                    message = "Choose both pickup and destination on the OpenStreetMap map."
                                     preview = null
                                 } else if (pickupPoint == destinationPoint) {
                                     message = "Pickup and destination must be different."
