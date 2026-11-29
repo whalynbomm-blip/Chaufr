@@ -8,6 +8,7 @@ test("Paystack remains disabled unless the owner explicitly enables server-side 
   const secretKey = "configured_but_not_activated";
   const service = createPaystackService({ query: async () => { queried = true; return { rows: [], rowCount: 0 }; } }, {
     secretKey,
+    enabled: false,
   });
   const raw = Buffer.from(JSON.stringify({ event: "ping", data: { id: 321, reference: "chf_disabled" } }));
   const signature = createHmac("sha512", secretKey).update(raw).digest("hex");
@@ -16,6 +17,29 @@ test("Paystack remains disabled unless the owner explicitly enables server-side 
     (error) => error.status === 503 && /payments are disabled/i.test(error.message),
   );
   assert.equal(queried, false);
+});
+
+test("disabled payment operations fail before creating intents, refunds or payouts", async () => {
+  let databaseTouched = false;
+  const pool = {
+    query: async () => { databaseTouched = true; return { rows: [], rowCount: 0 }; },
+    connect: async () => { databaseTouched = true; throw new Error("Database must not be touched"); },
+  };
+  const service = createPaystackService(pool, { secretKey: "test_secret", enabled: false });
+  const owner = { id: "owner-1", role: "owner" };
+  const driver = { id: "driver-1", role: "driver" };
+  const passenger = { id: "passenger-1", role: "passenger" };
+  const operations = [
+    () => service.createCheckout(passenger, { purpose: "passenger_trip", tripId: "11111111-1111-4111-8111-111111111111" }),
+    () => service.requestRefund(owner, "22222222-2222-4222-8222-222222222222"),
+    () => service.setPayoutAccount(driver, { accountNumber: "12345678", accountHolderName: "Test Driver", bankCode: "123456", bankName: "Test Bank" }),
+    () => service.payDriverEarnings(owner, "33333333-3333-4333-8333-333333333333"),
+    () => service.payRewardCommission(owner, "44444444-4444-4444-8444-444444444444"),
+  ];
+  for (const operation of operations) {
+    await assert.rejects(operation, (error) => error.status === 503 && /payments are disabled/i.test(error.message));
+  }
+  assert.equal(databaseTouched, false);
 });
 
 test("Paystack webhook rejects an invalid signature before touching the database", async () => {
