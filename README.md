@@ -42,7 +42,7 @@ These are debug APKs for review, not production-signed release builds. The curre
 The code is not yet a live ride-hailing service. Render staging infrastructure is described in `render.yaml`; creating it still requires the owner to connect the Render account. Before public launch:
 
 1. Deploy the API and managed PostgreSQL database; apply all migrations through `0029`.
-2. Configure private production secrets, Google Maps/Routes and Firebase.
+2. Configure private production secrets, OpenStreetMap routing and Firebase.
 3. Complete POPIA, legal, security, data-retention, backup and incident-response reviews.
 4. Provision owner access securely, test both apps on physical devices, verify maps/location/push and validate all fare calculations.
 5. Configure Paystack only after core-product acceptance; complete sandbox checkout, refund, transfer and reconciliation tests.
