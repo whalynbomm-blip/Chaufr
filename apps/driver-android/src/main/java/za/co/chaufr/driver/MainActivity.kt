@@ -1053,8 +1053,8 @@ private fun AvailableTripsCard() {
             Text("R " + String.format(Locale.US, "%.2f", estimatedNet), color = Green, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
             Text("Approx. R " + String.format(Locale.US, "%.2f", netPerHour) + " per trip-hour", color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
             Text(
-              if (hasPickupEstimate && pickupSource == "traffic_aware_road_route")
-                String.format(Locale.US, "Pickup %.1f km · live road-route estimate included in costs.", pickupDistance)
+              if (hasPickupEstimate && pickupSource == "openstreetmap_road_route")
+                String.format(Locale.US, "Pickup %.1f km · OpenStreetMap road-route estimate included in costs.", pickupDistance)
               else if (hasPickupEstimate)
                 String.format(Locale.US, "Pickup %.1f km · straight-line fallback used; road distance may be longer.", pickupDistance)
               else "Pickup route estimate unavailable. This net figure covers the trip leg only; pickup costs are not included.",
