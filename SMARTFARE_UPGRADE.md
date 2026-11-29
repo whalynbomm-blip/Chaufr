@@ -1,5 +1,11 @@
-# SmartFare Upgrade
-Additive SmartFare modules include (1) smooth interpolation between owner fare anchors, (2) traffic and demand adjustment caps (default 15% combined), (3) pickup-inclusive driver net estimates including allocated daily activation fee, (4) fare integrity audit and passenger ceiling flags, and (5) scenario simulator covering 117 route scenarios.
-Existing production quote/dispatch paths are intentionally not modified yet. This is staged for review and test first; approved anchor prices, R30 daily activation, 12% commission and reward economics remain unchanged until a separately reviewed integration commit.
-Run tests: `cd services/api && node --test src/smartfare-controls.test.mjs`
+# SmartFare upgrade
+SmartFare is integrated into the server-side fare calculator on this branch. It provides:
+- Optional interpolation between owner-approved duration anchors. Interpolation is opt-in with `smartFareSettings.smoothDurationTransitions: true`; fixed owner-approved fare bands remain the default.
+- Combined traffic and demand adjustments capped at 15% by default (owner-configurable up to 25%). Demand percentages are converted correctly before the shared cap is applied.
+- Pickup-inclusive driver net estimates, including fuel, operating allowance and an allocated share of the R30 daily activation fee.
+- Fare integrity audits for invalid quotes, cost-floor breaches, automatic-adjustment cap breaches, passenger price ceilings and commission bounds.
+- A 117-scenario simulator for route/duration/pickup combinations.
+
+The standard commission remains 12%. Reward-ride economics remain separate and unchanged. Fare quotes are locked on acceptance by the existing trip workflow. These changes are on the draft integration branch and are not deployed to production.
+Run tests: `cd services/api && node --test`
 Run simulator: `cd services/api && node scripts/smartfare-simulate.mjs`
