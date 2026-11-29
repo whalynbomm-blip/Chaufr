@@ -9,7 +9,6 @@ const valid = {
   VEHICLE_DATA_ENCRYPTION_KEY: key,
   DOCUMENT_ENCRYPTION_KEY: Buffer.alloc(32, 8).toString("base64"),
   FARE_QUOTE_SIGNING_SECRET: "random-fare-quote-secret-with-32-bytes",
-  GOOGLE_MAPS_SERVER_API_KEY: "server-restricted-google-key",
   FARE_CURRENCY: "ZAR",
 };
 const firebase = JSON.stringify({
