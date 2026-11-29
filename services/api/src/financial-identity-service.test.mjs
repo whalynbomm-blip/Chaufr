@@ -3,9 +3,24 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { createPaystackService, createDriverVerificationService } from "./financial-identity-service.mjs";
 
+test("Paystack remains disabled unless the owner explicitly enables server-side payments", async () => {
+  let queried = false;
+  const secretKey = "configured_but_not_activated";
+  const service = createPaystackService({ query: async () => { queried = true; return { rows: [], rowCount: 0 }; } }, {
+    secretKey,
+  });
+  const raw = Buffer.from(JSON.stringify({ event: "ping", data: { id: 321, reference: "chf_disabled" } }));
+  const signature = createHmac("sha512", secretKey).update(raw).digest("hex");
+  await assert.rejects(
+    () => service.handleWebhook(raw, signature),
+    (error) => error.status === 503 && /payments are disabled/i.test(error.message),
+  );
+  assert.equal(queried, false);
+});
+
 test("Paystack webhook rejects an invalid signature before touching the database", async () => {
   let queried = false;
-  const service = createPaystackService({ query: async () => { queried = true; } }, {
+  const service = createPaystackService({ query: async () => { queried = true; } }, { enabled: true,
     secretKey: "test_secret",
     fetchImpl: async () => { throw new Error("Provider must not be called"); },
   });
@@ -19,7 +34,7 @@ test("Paystack webhook rejects an invalid signature before touching the database
 test("Paystack webhook accepts an authentic event and stores it idempotently", async () => {
   const calls = [];
   const pool = { query: async (sql, params) => { calls.push({ sql, params }); return { rows: [], rowCount: 0 }; } };
-  const service = createPaystackService(pool, { secretKey: "test_secret" });
+  const service = createPaystackService(pool, { enabled: true, secretKey: "test_secret" });
   const raw = Buffer.from(JSON.stringify({ event: "ping", data: { id: 123, reference: "chf_test" } }));
   const signature = createHmac("sha512", "test_secret").update(raw).digest("hex");
   const result = await service.handleWebhook(raw, signature);
@@ -55,7 +70,7 @@ test("duplicate successful Paystack charge event is claimed once before ledger p
     },
     connect: async () => client,
   };
-  const service = createPaystackService(pool, {
+  const service = createPaystackService(pool, { enabled: true,
     secretKey: "test_secret",
     fetchImpl: async () => ({
       ok: true,
@@ -86,7 +101,7 @@ test("driver verification documents cannot be uploaded by a passenger", async ()
 
 test("Paystack timestamped webhook signature uses the dedicated webhook secret", async () => {
   const pool = { query: async () => ({ rows: [], rowCount: 0 }) };
-  const service = createPaystackService(pool, { secretKey: "api_secret", webhookSecret: "whsec_test" });
+  const service = createPaystackService(pool, { enabled: true, secretKey: "api_secret", webhookSecret: "whsec_test" });
   const raw = Buffer.from(JSON.stringify({ event: "ping", data: { id: 456, reference: "chf_new" } }));
   const timestamp = String(Math.floor(Date.now() / 1000));
   const digest = createHmac("sha512", "whsec_test").update(timestamp + ".").update(raw).digest("hex");
@@ -111,7 +126,7 @@ test("ambiguous Paystack transfer errors keep driver payout processing to preven
       return { rowCount: 1, rows: [] };
     },
   };
-  const service = createPaystackService(pool, {
+  const service = createPaystackService(pool, { enabled: true,
     secretKey: "test_secret",
     fetchImpl: async () => { throw new Error("network timeout after request"); },
   });
@@ -149,7 +164,7 @@ test("ambiguous Paystack refund submission is claimed once and cannot be retried
       return { rowCount: 1, rows: [] };
     },
   };
-  const service = createPaystackService(pool, {
+  const service = createPaystackService(pool, { enabled: true,
     secretKey: "test_secret",
     fetchImpl: async () => { throw new Error("network timeout after refund submission"); },
   });
