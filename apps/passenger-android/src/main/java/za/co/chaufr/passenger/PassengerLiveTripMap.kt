@@ -69,6 +69,7 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("LIVE TRIP MAP", color = Color(0xFF14243A), fontWeight = FontWeight.Bold)
             OpenMapLibreTripView(pickup, destination, driverPoint, points)
+            Text("If map tiles are unavailable, your trip status and route estimate remain available. Reconnect and try again.", color = Color(0xFF64748B))
             if (!mapHasInternet) Text("Map unavailable offline. Your trip details and last known driver location remain available; reconnect to load map tiles.", color = Color(0xFFB45309), fontWeight = FontWeight.SemiBold)
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
