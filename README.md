@@ -27,7 +27,7 @@ The approved role-based navigation and live-trip-map implementation plan is in [
 
 ## Current verification
 
-The feature branch `feature/payments-payouts-verification` contains the core passenger and driver workflows, Safety Shield, scheduled ride management, trusted contacts, ratings, support tickets, driver earnings and encrypted driver verification-document workflow. The latest driver-profitability refinement carries the selected dispatch pickup distance into the assigned-offer response so the net estimate includes both pickup and passenger-trip operating costs when a dispatch route measurement is available. Older offers without route metadata are explicitly shown as trip-leg-only estimates. Payment adapter code remains in the branch but the Android payment UI is disabled by default with `chaufrPaymentsEnabled=false`; gateway setup and activation are reserved for the final stage.
+The feature branch `feature/payments-payouts-verification` contains the core passenger and driver workflows, Safety Shield, scheduled ride management, trusted contacts, ratings, support tickets, driver earnings and encrypted driver verification-document workflow. The latest driver-profitability refinement carries the selected dispatch pickup distance into the assigned-offer response so the net estimate includes both pickup and passenger-trip operating costs when a dispatch route measurement is available. Older offers without route metadata are explicitly shown as trip-leg-only estimates. Payment adapter code remains in the branch but the Android payment UI and server-side payment gateway are disabled by default (`chaufrPaymentsEnabled=false` and `CHAUFR_PAYMENTS_ENABLED=false`); adding Paystack credentials alone cannot activate checkout, webhooks, refunds or payouts. Gateway activation is reserved for the final stage and requires owner approval.
 
 GitHub Actions builds the API and runs PostgreSQL-backed integration tests on the feature branch. The Android workflow produces passenger and driver debug APKs as a downloadable artifact. The latest selfie-verification build is being checked; do not treat an older artifact as the latest build. Debug APKs are review builds only, not signed release builds.
 
@@ -37,7 +37,7 @@ These are debug APKs for review, not production-signed release builds. The curre
 
 The code is not yet a live ride-hailing service. Render staging infrastructure is described in `render.yaml`; creating it still requires the owner to connect the Render account. Before public launch:
 
-1. Deploy the API and managed PostgreSQL database; apply all migrations through `0027`.
+1. Deploy the API and managed PostgreSQL database; apply all migrations through `0029`.
 2. Configure private production secrets, Google Maps/Routes and Firebase.
 3. Complete POPIA, legal, security, data-retention, backup and incident-response reviews.
 4. Provision owner access securely, test both apps on physical devices, verify maps/location/push and validate all fare calculations.
