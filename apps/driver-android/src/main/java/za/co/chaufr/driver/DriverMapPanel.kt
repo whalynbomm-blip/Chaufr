@@ -62,7 +62,17 @@ fun DriverMapPanel() {
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        val currentState = lifecycleOwner.lifecycle.currentState
+        if (currentState.isAtLeast(Lifecycle.State.STARTED)) view?.onStart()
+        if (currentState.isAtLeast(Lifecycle.State.RESUMED)) view?.onResume()
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            if (lifecycleOwner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view?.onPause()
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view?.onStop()
+                view?.onDestroy()
+            }
+        }
     }
 
     Card(
