@@ -2,6 +2,7 @@ package za.co.chaufr.driver
 
 import android.Manifest
 import android.content.Context
+import android.net.ConnectivityManager
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -42,6 +43,7 @@ fun DriverMapPanel() {
     val location = remember { lastKnownDriverLocation(context) }
 
     LaunchedEffect(Unit) {
+        if (!hasMapInternet(context)) mapError = "No internet connection. The map will appear when you reconnect."
         try { MapLibre.getInstance(context) }
         catch (_: Exception) { mapError = "Map unavailable. Check your internet connection and try again." }
     }
@@ -119,4 +121,12 @@ private fun lastKnownDriverLocation(context: Context): Location? {
             try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null }
         }
     } catch (_: Exception) { null }
+}
+
+
+private fun hasMapInternet(context: Context): Boolean {
+    val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
