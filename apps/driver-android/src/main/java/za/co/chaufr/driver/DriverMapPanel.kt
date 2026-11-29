@@ -116,6 +116,7 @@ fun DriverMapPanel() {
             )
             if (mapError.isNotBlank()) Text(mapError, color = Color(0xFFB3261E))
             Text("Map data © OpenStreetMap contributors · MapLibre", color = Color(0xFF718096))
+            Text("If map tiles do not load, the community map service may be temporarily unavailable. Check your connection and try again.", color = Color(0xFF718096))
         }
     }
 }
