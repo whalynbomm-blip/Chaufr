@@ -471,3 +471,62 @@ test("a driver cannot start a trip assigned to another driver", async () => {
     (error) => error.status === 409 && /assigned driver/i.test(error.message),
   );
 });
+
+
+test("assigned driver offers include only the stored verified route geometry for the offer", async () => {
+  const offerRoute = {
+    encodedPolyline: "encoded-road-route",
+    pickup: { latitude: -33.93, longitude: 18.50 },
+    destination: { latitude: -33.92, longitude: 18.42 },
+  };
+  const pool = {
+    connect: async () => { throw new Error("connect should not be used"); },
+    query: async (sql) => {
+      if (sql.includes("FROM driver_daily_activations")) {
+        return { rows: [{ id: "activation-1", operating_date: "2026-11-29" }] };
+      }
+      if (sql.includes("SELECT verification_status FROM driver_profiles")) {
+        return { rows: [{ verification_status: "verified" }] };
+      }
+      if (sql.includes("SELECT is_online FROM driver_presence")) {
+        return { rows: [{ is_online: true }] };
+      }
+      if (sql.includes("SELECT DISTINCT t.id")) return { rows: [] };
+      if (sql.includes("FROM trips t JOIN trip_offers")) {
+        return { rows: [{
+          id: "123e4567-e89b-12d3-a456-426614174000",
+          pickup_label: "Pinelands",
+          destination_label: "Cape Town CBD",
+          distance_km: "8.5",
+          duration_minutes: "22",
+          quoted_total: "100.00",
+          driver_earnings: "88.00",
+          quote_expires_at: "2026-11-29T23:59:00.000Z",
+          requested_at: "2026-11-29T22:00:00.000Z",
+          scheduled_for: null,
+          encoded_polyline: offerRoute.encodedPolyline,
+          pickup_location: offerRoute.pickup,
+          destination_location: offerRoute.destination,
+          vehicle_category: "standard",
+          pickup_distance_km: "2.4",
+          pickup_distance_source: "openstreetmap_road_route",
+        }] };
+      }
+      if (sql.includes("FROM driver_advantage_settings")) {
+        return { rows: [{ minimum_net_per_trip: "0", maximum_pickup_distance_km: "15", fuel_price_per_litre: "0", operating_cost_per_km: "0" }] };
+      }
+      if (sql.includes("FROM vehicles")) return { rows: [{ fuel_consumption_l_per_100km: "8" }] };
+      if (sql.includes("FROM fare_rules")) return { rows: [{ fuel_price_per_litre: "0", operating_cost_per_km: "0" }] };
+      throw new Error("Unexpected query: " + sql);
+    },
+  };
+  const service = createTripService(pool, { dailyActivationFee: 30 });
+  const result = await service.listAvailableTrips({ id: "123e4567-e89b-12d3-a456-426614174001", role: "driver" });
+
+  assert.equal(result.trips.length, 1);
+  assert.deepEqual(result.trips[0].route, {
+    encodedPolyline: offerRoute.encodedPolyline,
+    pickup: offerRoute.pickup,
+    destination: offerRoute.destination,
+  });
+});
