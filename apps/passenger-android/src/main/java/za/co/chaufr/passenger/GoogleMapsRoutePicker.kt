@@ -48,7 +48,7 @@ data class ChaufrLatLng(val latitude: Double, val longitude: Double) {
 private data class OSMPlace(val label: String, val point: ChaufrLatLng)
 
 @Composable
-fun GoogleMapsRoutePicker(
+fun OpenStreetMapRoutePicker(
     pickup: ChaufrLatLng?,
     destination: ChaufrLatLng?,
     encodedRoute: String?,
