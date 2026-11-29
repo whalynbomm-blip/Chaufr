@@ -1045,10 +1045,20 @@ private fun AvailableTripsCard() {
             val estimatedNet = trip.optDouble("estimatedNetEarnings", trip.optDouble("expectedDriverEarnings", 0.0))
             val duration = trip.optDouble("durationMinutes", 0.0)
             val netPerHour = if (duration > 0.0) estimatedNet / duration * 60.0 else 0.0
-            Text("ESTIMATED NET · TRIP LEG ONLY", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            val pickupDistance = trip.optDouble("pickupDistanceKm", Double.NaN)
+            val pickupSource = trip.optString("pickupDistanceSource", "not_available")
+            val hasPickupEstimate = pickupDistance.isFinite() && pickupDistance >= 0.0 && pickupSource != "not_available"
+            Text(if (hasPickupEstimate) "ESTIMATED NET · PICKUP + TRIP" else "ESTIMATED NET · TRIP ONLY", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text("R " + String.format(Locale.US, "%.2f", estimatedNet), color = Green, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
             Text("Approx. R " + String.format(Locale.US, "%.2f", netPerHour) + " per trip-hour", color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-            Text("This estimate currently excludes the drive to pickup. Actual net depends on pickup distance, route and your vehicle costs.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+            Text(
+              if (hasPickupEstimate && pickupSource == "traffic_aware_road_route")
+                String.format(Locale.US, "Pickup %.1f km · live road-route estimate included in costs.", pickupDistance)
+              else if (hasPickupEstimate)
+                String.format(Locale.US, "Pickup %.1f km · straight-line fallback used; road distance may be longer.", pickupDistance)
+              else "Pickup route estimate unavailable. This net figure covers the trip leg only; pickup costs are not included.",
+              color = Muted, fontSize = 10.sp, lineHeight = 14.sp
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               Button(onClick = {
                 scope.launch {
