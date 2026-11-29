@@ -26,7 +26,8 @@ Before production, create a paid Render web service and paid PostgreSQL database
 - GOOGLE_MAPS_SERVER_API_KEY (server restricted, Routes API only)
 - FIREBASE_SERVICE_ACCOUNT_JSON (optional until push is enabled)
 - TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, SMS_VERIFICATION_SECRET (all four required together when SMS is enabled)
-- `CHAUFR_PAYMENTS_ENABLED=false` (default; do not change until payment sandbox acceptance and owner approval).\n- Paystack credentials only after payment sandbox acceptance and owner approval.
+- `CHAUFR_PAYMENTS_ENABLED=false` (default; do not change until payment sandbox acceptance and owner approval).
+- Paystack credentials only after payment sandbox acceptance and owner approval.
 - PAYOUT_DATA_ENCRYPTION_KEY only when payouts are enabled.
 
 The API now permits Firebase and Twilio to remain unconfigured while the secure core starts; health reports these as not configured. Do not launch until push and safety-contact SMS tests pass if those channels are part of the advertised service.
