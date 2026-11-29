@@ -15,7 +15,7 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
     if (!secretKey) throw new AuthError("Paystack is not configured. Contact Chaufr support.", 503);
   };
   const call = async (path, method = "GET", body) => {
-    configured();
+    if (!secretKey) throw new AuthError("Paystack is not configured. Contact Chaufr support.", 503);
     const response = await fetchImpl("https://api.paystack.co" + path, {
       method, headers: { authorization: "Bearer " + secretKey, "content-type": "application/json" },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -86,7 +86,8 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
       return { intentId: intent.rows[0].id, reference, checkoutUrl: checkout.authorization_url, accessCode: checkout.access_code, amount, currency: "ZAR" };
     },
     async handleWebhook(rawBody, signature) {
-      configured();
+      // Keep verified inbound events available for reconciliation even after new payments are disabled.
+      if (!secretKey) throw new AuthError("Paystack is not configured. Contact Chaufr support.", 503);
       if (!Buffer.isBuffer(rawBody) || !signature) throw new AuthError("Invalid payment webhook", 401);
       let signatureValid = false;
       if (signature.includes("t=") && signature.includes("v1=")) {
