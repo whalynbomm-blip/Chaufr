@@ -2,6 +2,10 @@ package za.co.chaufr.passenger
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -89,11 +93,20 @@ object ChaufrApi {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val result = if (body.isBlank()) JSONObject() else JSONObject(body)
+            val result = if (body.isBlank()) JSONObject() else runCatching { JSONObject(body) }
+                .getOrElse { JSONObject().put("error", "The Chaufr server returned an unreadable response (HTTP $status).") }
             if (status !in 200..299) {
                 throw IllegalStateException(result.optString("error", "Chaufr account request failed (HTTP $status)"))
             }
             result
+        } catch (error: UnknownHostException) {
+            throw IllegalStateException("Cannot find the Chaufr server. Check the API URL and your internet connection.", error)
+        } catch (error: SocketTimeoutException) {
+            throw IllegalStateException("The Chaufr server took too long to respond. Please try again.", error)
+        } catch (error: ConnectException) {
+            throw IllegalStateException("Cannot connect to the Chaufr server right now. Please try again shortly.", error)
+        } catch (error: IOException) {
+            throw IllegalStateException("Network connection failed while contacting Chaufr. Check your internet connection and retry.", error)
         } finally {
             connection.disconnect()
         }
