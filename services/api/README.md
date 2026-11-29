@@ -28,18 +28,13 @@ The migration runner applies the checked-in schema migrations. Authentication, d
 curl http://localhost:3000/health
 ```
 
-### Google Maps route preview
+### OpenStreetMap route preview
 
-The passenger app uses Google Places Autocomplete on Android to select pickup and destination points. The API then calls Google Routes server-side through `POST /v1/routes/preview`. The server returns traffic-aware distance/duration and a short-lived signed route quote. Passenger trip creation verifies that signed quote and recalculates the fare from its server-issued measurements, so a modified client cannot change the route distance or duration at booking time.
+The passenger and driver apps use MapLibre with OpenStreetMap-based services. The API calculates road distance, duration and route geometry through OSRM using OpenStreetMap road data. Route quotes are signed by the Chaufr server and booking still verifies the signed measurements before calculating the fare.
 
-Configure two separate Google credentials in the API deployment environment:
+For zero-budget development, the API defaults to the public OSRM demo endpoint. It is shared infrastructure with fair-use limits and no uptime guarantee. Set `OSRM_BASE_URL` to an OSRM instance you operate or are authorised to use for production. No Google Maps key, billing account or Google Places dependency is required.
 
-- `GOOGLE_MAPS_SERVER_API_KEY`: server-restricted key with Routes API enabled. Restrict it to the Routes API and, where supported, the server's egress IP.
-- `FARE_QUOTE_SIGNING_SECRET`: private random secret used to sign five-minute route quotes. Generate with `openssl rand -base64 32`.
-
-Do not put either server value in the Android app or commit them to Git. The Android Places/Maps key is separate and must be restricted to the Android package and signing certificate.
-
-The route preview endpoint is limited to 30 requests per source IP per minute. Authentication registration/login endpoints are limited to 10 attempts per source IP and route per 15-minute window. The process-local rate-limit maps are now bounded and refuse new keys when saturated, preventing unbounded memory growth. These limits reset per API process and are not shared across replicas; production deployments still require a shared rate limiter and provider quota/budget alerts.
+The route preview endpoint remains limited to 30 requests per source IP per minute. OSRM does not provide live traffic-aware routing; route duration is a road-network estimate. If the routing service is unavailable, the API returns a clear temporary-unavailable response instead of silently presenting a straight-line distance as a road route.
 
 ### Fare estimate
 ```sh
@@ -91,7 +86,7 @@ A driver must have a successful R30 ZAR activation payment recorded for the curr
 ## Current limitations
 
 - Production hosting, managed PostgreSQL provisioning, production secrets and public API URL still need to be configured.
-- Google Routes traffic-aware ETA and distance estimation is integrated server-side, but production use requires `GOOGLE_MAPS_SERVER_API_KEY` and `FARE_QUOTE_SIGNING_SECRET`.
+- OpenStreetMap OSRM road distance and ETA estimation is integrated server-side. Production deployments should configure an OSRM service and `FARE_QUOTE_SIGNING_SECRET`.
 - Driver dispatch offers eligible drivers sequentially with an offer timeout and redispatch after decline/expiry. Driver location is updated by an Android foreground location service; passenger trip status polls for fresh driver coordinates. Real-device testing is still required.
 - FCM device registration and notification delivery are implemented, but require matching Firebase Android configuration values in CI and `FIREBASE_SERVICE_ACCOUNT_JSON` on the API host.
 - Paystack South Africa hosted checkout, signed webhooks, refunds and transfers are implemented in the adapter but intentionally disabled in the Android build by default. Do not configure `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET` or payout encryption keys until the final payment gateway stage. Set the Android Gradle property `chaufrPaymentsEnabled=true` only after the core product passes acceptance testing.
@@ -100,7 +95,7 @@ A driver must have a successful R30 ZAR activation payment recorded for the curr
 - Saver, Standard and Priority choices are available in passenger booking. They change FairMatch weights only; they do not alter approved fare bands, platform commission or driver earnings.
 - Passenger cancellation and support workflows are implemented. Encrypted driver identity-document uploads and manual owner review are implemented. Payment refunds, bank transfers, transfer OTP/approval handling and payout reconciliation remain deferred until the final gateway stage. POPIA review and document-retention controls are required before real identity documents are collected.
 - Driver identity verification supports encrypted ID/passport and driver-licence document uploads with owner review. Automated document authenticity checks, passenger/driver ratings and customer support workflows remain outstanding. POPIA/legal review and retention controls are required before collecting real identity documents.
-- Android debug builds need the deployed `chaufrApiBaseUrl`; passenger map selection also needs an Android-restricted `chaufrGoogleMapsApiKey`.
+- Android debug builds need the deployed `chaufrApiBaseUrl`; passenger map selection uses OpenStreetMap address lookup and needs no Google API key.
 - Values in `.env.example` are development placeholders, not approved commercial fares.
 
 See `../../docs/deployment.md` and `../../docs/payments-identity.md` before deploying.
