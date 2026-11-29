@@ -970,7 +970,7 @@ private fun PassengerHome() {
                         Text("CHAUFR PASSENGER", color = ChaufrNavy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(7.dp))
                         Text(
-                            "Google Maps · address search · traffic-aware route estimates · fixed server-calculated fares · passenger account · ride requests.",
+                            "OpenStreetMap · MapLibre · address search · route estimates · fixed server-calculated fares · passenger account · ride requests.",
                             color = Color(0xFF53647A), fontSize = 12.sp, lineHeight = 18.sp
                         )
                     }
