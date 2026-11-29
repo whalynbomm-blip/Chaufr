@@ -6,7 +6,9 @@ The API is container-ready (`services/api/Dockerfile`) and exposes `GET /health`
 
 ## Hosting requirements
 
-Selected provider: Render. A root-level render.yaml Blueprint is included for a temporary free staging environment. Do not use its free PostgreSQL database for real user data: free databases expire after 30 days and have no backups. Upgrade to paid always-on compute and paid PostgreSQL with backups/PITR before production.\n\nRender supports:
+Selected provider: Render. A root-level render.yaml Blueprint is included for a temporary free staging environment. Do not use its free PostgreSQL database for real user data: free databases expire after 30 days and have no backups. Upgrade to paid always-on compute and paid PostgreSQL with backups/PITR before production.
+
+Render supports:
 - Docker deployments from the GitHub repository;
 - Node.js 22 / the included Dockerfile;
 - HTTPS public service URL;
