@@ -105,7 +105,9 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
     // driving ETA when the server has a Google Routes key. Distance remains a safe fallback.
     let rankedCandidates = candidate.rows.map((row) => ({
       ...row,
+      straight_line_distance_km: Number(row.distance_km),
       distance_km: Number(row.distance_km),
+      pickup_distance_source: "straight_line_fallback",
       eta_seconds: null,
     }));
     if (routesService?.computeRouteMatrix) {
@@ -121,10 +123,14 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
           for (const item of matrix) {
             const index = Number(item.destinationIndex);
             if (Number.isInteger(index) && rankedCandidates[index] && item.hasRoute) {
-              rankedCandidates[index].eta_seconds = Number(item.durationSeconds);
+              const duration = Number(item.durationSeconds);
+              const roadDistanceKm = Number(item.distanceMeters) / 1000;
+              if (Number.isFinite(duration) && duration > 0) rankedCandidates[index].eta_seconds = duration;
+              if (Number.isFinite(roadDistanceKm) && roadDistanceKm > 0) {
+                rankedCandidates[index].distance_km = Number(roadDistanceKm.toFixed(2));
+                rankedCandidates[index].pickup_distance_source = "traffic_aware_road_route";
+              }
             }
-          }
-          if (rankedCandidates.some((row) => Number.isFinite(row.eta_seconds))) {
           }
         }
       } catch {
@@ -156,6 +162,8 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
         ...row,
         eta_minutes: etaMinutes,
         pickupEtaMinutes: etaMinutes,
+        pickupDistanceKm: row.distance_km,
+        pickupDistanceSource: row.pickup_distance_source,
         estimated_net_zar: Number((driverGross - profit.estimatedCostZar).toFixed(2)),
         verified: true,
         activationPaid: true,
@@ -209,6 +217,9 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
       driverUserId: offer.rows[0].driver_user_id,
       expiresAt: offer.rows[0].expires_at,
       distanceKm: selectedCandidate.distance_km,
+      straightLineDistanceKm: selectedCandidate.straight_line_distance_km,
+      pickupDistanceSource: selectedCandidate.pickup_distance_source,
+      estimatedNetZar: selectedCandidate.estimated_net_zar,
       estimatedPickupMinutes: Number.isFinite(selectedCandidate.eta_seconds) ? Math.ceil(selectedCandidate.eta_seconds / 60) : null,
       rankingMethod,
       fairMatchScore: matchDetails?.score,
