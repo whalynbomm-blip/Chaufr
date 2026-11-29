@@ -1,6 +1,9 @@
 package za.co.chaufr.passenger
 
 import android.location.Location
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +52,8 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
     val encoded = route.optString("encodedPolyline")
     val points = remember(encoded) { decodeTripPolyline(encoded) }
     val status = snapshot.optString("status")
+    val context = LocalContext.current
+    val mapHasInternet = remember(context) { tripMapHasInternet(context) }
     val duration = snapshot.optDouble("durationMinutes", 0.0)
     val started = snapshot.optString("startedAt")
     val elapsed = if (started.isBlank()) 0.0 else try { Duration.between(Instant.parse(started), Instant.now()).seconds.coerceAtLeast(0) / 60.0 } catch (_: Exception) { 0.0 }
@@ -64,6 +69,7 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("LIVE TRIP MAP", color = Color(0xFF14243A), fontWeight = FontWeight.Bold)
             OpenMapLibreTripView(pickup, destination, driverPoint, points)
+            if (!mapHasInternet) Text("Map unavailable offline. Your trip details and last known driver location remain available; reconnect to load map tiles.", color = Color(0xFFB45309), fontWeight = FontWeight.SemiBold)
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Estimated trip progress", color = Color(0xFF64748B), fontWeight = FontWeight.Medium)
@@ -94,7 +100,7 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
                 },
                 color = if (ageSeconds != null && ageSeconds <= 30) Color(0xFF16865B) else Color(0xFFB45309)
             )
-            Text("ETA and progress are estimates from the original Google route duration and elapsed time, not live traffic or GPS-distance calculations.", color = Color(0xFF64748B))
+            Text("ETA and progress use the route duration supplied by Chaufr and elapsed time. Live traffic and GPS-distance calculations are shown only when the relevant data is available.", color = Color(0xFF64748B))
         }
     }
 }
@@ -155,7 +161,7 @@ private fun OpenMapLibreTripView(
                 view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 view.getMapAsync { map ->
                     map.setStyle("https://tiles.openfreemap.org/styles/liberty") {
-                        val target = movingPoint ?: pickup ?: destination ?: LatLng(-33.9249, -18.4241)
+                        val target = movingPoint ?: pickup ?: destination ?: LatLng(-33.9249, 18.4241)
                         map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder().target(target).zoom(13.0).build()
                         pickup?.let { map.addMarker(MarkerOptions().position(it).title("Pickup")) }
                         destination?.let { map.addMarker(MarkerOptions().position(it).title("Destination")) }
@@ -182,4 +188,11 @@ private fun OpenMapLibreTripView(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+}
+
+private fun tripMapHasInternet(context: Context): Boolean {
+    val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
