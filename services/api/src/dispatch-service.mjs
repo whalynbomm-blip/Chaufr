@@ -101,8 +101,8 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
       return { status: "waiting_for_driver", reason: "no_eligible_driver" };
     }
 
-    // Start with nearby candidates, then prefer the shortest live traffic-aware
-    // driving ETA when the server has a Google Routes key. Distance remains a safe fallback.
+    // Start with nearby candidates, then prefer the shortest OpenStreetMap road ETA.
+    // Straight-line distance remains a clearly labelled fallback if routing is unavailable.
     let rankedCandidates = candidate.rows.map((row) => ({
       ...row,
       straight_line_distance_km: Number(row.distance_km),
@@ -128,13 +128,13 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
               if (Number.isFinite(duration) && duration > 0) rankedCandidates[index].eta_seconds = duration;
               if (Number.isFinite(roadDistanceKm) && roadDistanceKm > 0) {
                 rankedCandidates[index].distance_km = Number(roadDistanceKm.toFixed(2));
-                rankedCandidates[index].pickup_distance_source = "traffic_aware_road_route";
+                rankedCandidates[index].pickup_distance_source = "openstreetmap_road_route";
               }
             }
           }
         }
       } catch {
-        // Dispatch must continue if Google Routes is temporarily unavailable.
+        // Dispatch continues with the clearly labelled straight-line fallback if OSRM is unavailable.
       }
     }
     // FairMatch replaces ETA/distance-only ranking. SQL already enforces
