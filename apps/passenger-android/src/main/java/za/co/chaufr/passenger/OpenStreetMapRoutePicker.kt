@@ -198,6 +198,7 @@ fun OpenStreetMapRoutePicker(
                 Text("Your driver’s latest shared location is shown on the map.", color = Color(0xFF16865B))
             }
             Text("Map data © OpenStreetMap contributors · MapLibre · Address search uses OpenStreetMap Nominatim.", color = Color(0xFF718096))
+            Text("If map tiles or address search do not load, the community map service may be temporarily unavailable. Check your connection and try again.", color = Color(0xFF718096))
         }
     }
 }
