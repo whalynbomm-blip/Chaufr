@@ -573,6 +573,9 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
       const result = await pool.query(
         "SELECT t.id, t.pickup_label, t.destination_label, t.distance_km, t.duration_minutes, " +
         "t.quoted_total, t.driver_earnings, t.quote_expires_at, t.requested_at, sr.scheduled_for, " +
+        "t.fare_snapshot->>'encodedPolyline' AS encoded_polyline, " +
+        "t.fare_snapshot->'pickupLocation' AS pickup_location, " +
+        "t.fare_snapshot->'destinationLocation' AS destination_location, " +
         "t.fare_snapshot->>'vehicleCategory' AS vehicle_category, " +
         "(SELECT NULLIF(e.details->>'distanceKm','')::numeric FROM trip_events e " +
         " WHERE e.trip_id=t.id AND e.event_type='dispatch_offered' AND e.details->>'driverUserId'=$1::text " +
@@ -622,6 +625,11 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
             tripId: row.id,
             pickupLabel: row.pickup_label,
             destinationLabel: row.destination_label,
+            route: {
+              encodedPolyline: row.encoded_polyline ?? null,
+              pickup: row.pickup_location ?? null,
+              destination: row.destination_location ?? null,
+            },
             distanceKm: Number(row.distance_km),
             durationMinutes: Number(row.duration_minutes),
             passengerFare: Number(row.quoted_total),
