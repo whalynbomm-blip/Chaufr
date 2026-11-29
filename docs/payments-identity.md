@@ -11,7 +11,7 @@ The first production adapter uses Paystack because its South African integration
 
 ## Activation safety gate
 
-The server-side `CHAUFR_PAYMENTS_ENABLED` environment variable defaults to `false`. When it is false or unset, Paystack checkout, webhooks, refunds and payouts fail closed with HTTP 503 even if Paystack credentials are present. Keep it false throughout core development and staging unless running an explicitly approved sandbox acceptance test. Enable it only after owner approval, then enable the Android `chaufrPaymentsEnabled` Gradle property for the corresponding test/release build. Never enable live payments before merchant approval and sandbox/reconciliation acceptance.
+The server-side `CHAUFR_PAYMENTS_ENABLED` environment variable defaults to `false`. When it is false or unset, new Paystack checkout, refunds, bank-recipient changes and payouts fail closed with HTTP 503 even if Paystack credentials are present. Signed inbound webhooks remain enabled when a Paystack secret is configured so already-created transactions and transfers can still be reconciled safely. Keep it false throughout core development and staging unless running an explicitly approved sandbox acceptance test. Enable it only after owner approval, then enable the Android `chaufrPaymentsEnabled` Gradle property for the corresponding test/release build. Never enable live payments before merchant approval and sandbox/reconciliation acceptance.
 
 ## Checkout and webhook
 
