@@ -1009,32 +1009,46 @@ private fun AvailableTripsCard() {
     }
   }
 
+  val rankedTrips = trips.sortedByDescending { it.optDouble("estimatedNetEarnings", it.optDouble("expectedDriverEarnings", 0.0)) }
+  val visibleTrips = rankedTrips.take(4)
+
   Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
     Column(modifier = Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
-          Text("AVAILABLE TRIPS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-          Text(if (loading) "Checking requests…" else trips.size.toString() + " requests", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+          Text("RIDE MARKETPLACE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+          Text(if (loading) "Finding suitable rides…" else trips.size.toString() + " suitable offers", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
         Button(onClick = { scope.launch { refresh() } }, enabled = !loading) { Text("Refresh") }
       }
       if (apiUrl.isBlank()) {
         Text("Trip requests will appear here when the Chaufr API is connected and your account is approved, activated and online.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
       } else if (trips.isEmpty()) {
-        Text("No requests currently available. Requests are checked automatically every 20 seconds while this screen is open.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Text("No suitable offers right now. Chaufr checks your assigned offers automatically every 20 seconds while this screen is open. Keep safely parked before reviewing or accepting a ride.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+      } else {
+        Text("Ranked by estimated net return · showing up to four offers assigned to you.", color = Muted, fontSize = 10.sp)
       }
-      trips.forEach { trip ->
+      visibleTrips.forEachIndexed { index, trip ->
         val id = trip.optString("tripId")
         Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFF2F6FC))) {
           Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text("OFFER ${index + 1}", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+              if (index == 0) Text("BEST NET RETURN", color = Green, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            }
             Text(trip.optString("pickupLabel", "Pickup"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             Text("↓ " + trip.optString("destinationLabel", "Destination"), color = Muted, fontSize = 12.sp)
             if (trip.optBoolean("isScheduled")) Text("SCHEDULED PICKUP · " + trip.optString("scheduledFor").replace("T", " ").take(16), color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(String.format(Locale.US, "%.1f km · %d min", trip.optDouble("distanceKm", 0.0), trip.optDouble("durationMinutes", 0.0).toInt()), color = Muted, fontSize = 11.sp)
             Text("Driver earnings after commission: R " + String.format(Locale.US, "%.2f", trip.optDouble("expectedDriverEarnings", 0.0)), color = Green, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text("Estimated vehicle costs: R " + String.format(Locale.US, "%.2f", trip.optDouble("estimatedOperatingCost", 0.0)), color = Muted, fontSize = 12.sp)
-            Text("Estimated net: R " + String.format(Locale.US, "%.2f", trip.optDouble("estimatedNetEarnings", trip.optDouble("expectedDriverEarnings", 0.0))), color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text("Estimate excludes pickup fuel/costs and may change with your actual route and vehicle expenses.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+            val estimatedNet = trip.optDouble("estimatedNetEarnings", trip.optDouble("expectedDriverEarnings", 0.0))
+            val duration = trip.optDouble("durationMinutes", 0.0)
+            val netPerHour = if (duration > 0.0) estimatedNet / duration * 60.0 else 0.0
+            Text("ESTIMATED NET · TRIP LEG ONLY", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("R " + String.format(Locale.US, "%.2f", estimatedNet), color = Green, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+            Text("Approx. R " + String.format(Locale.US, "%.2f", netPerHour) + " per trip-hour", color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+            Text("This estimate currently excludes the drive to pickup. Actual net depends on pickup distance, route and your vehicle costs.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               Button(onClick = {
                 scope.launch {
@@ -1072,6 +1086,7 @@ private fun AvailableTripsCard() {
           }
         }
       }
+      if (trips.size > visibleTrips.size) Text("${trips.size - visibleTrips.size} more assigned offers are available after these top four.", color = Muted, fontSize = 10.sp)
       if (message.isNotBlank()) Text(message, color = if (message.contains("accepted")) Green else Color(0xFFB42318), fontSize = 11.sp, lineHeight = 16.sp)
     }
   }
