@@ -26,6 +26,7 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
   };
   const payment = {
     async createCheckout(user, { purpose, tripId } = {}) {
+      configured();
       if (!user || !["passenger", "driver"].includes(user.role)) throw new AuthError("Passenger or driver account required", 403);
       let amount, activationId = null, email;
       if (purpose === "passenger_trip") {
@@ -254,6 +255,7 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
       return { refundRequested: true, refundId: inserted.rows[0].id, status: inserted.rows[0].status, amount: Number(inserted.rows[0].amount_minor) / 100 };
     },
     async requestRefund(owner, refundId) {
+      configured();
       if (owner?.role !== "owner") throw new AuthError("Owner access required", 403);
       const reference = "chfr_" + randomBytes(16).toString("hex");
       // Claim the request before contacting Paystack. If the network times out after
@@ -280,6 +282,7 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
       return { refundId, status: "processing", providerReference: reference };
     },
     async setPayoutAccount(driver, { accountNumber, accountHolderName, bankCode, bankName } = {}) {
+      configured();
       if (driver?.role !== "driver") throw new AuthError("Driver account required", 403);
       if (!/^\d{6,20}$/.test(accountNumber ?? "") || !/^\d{2,12}$/.test(bankCode ?? "") ||
           typeof bankName !== "string" || bankName.length > 100 ||
@@ -310,6 +313,7 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
       return { status: "pending", accountName: accountHolderName.trim(), bankName, message: "Upload a bank confirmation letter or statement for owner verification." };
     },
     async payDriverEarnings(owner, tripId) {
+      configured();
       if (owner?.role !== "owner") throw new AuthError("Owner access required", 403);
       if (!uuid.test(tripId ?? "")) throw new AuthError("Invalid trip ID");
       const trip = await pool.query(
@@ -346,6 +350,7 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
       }
     },
     async payRewardCommission(owner, requestId) {
+      configured();
       if (owner?.role !== "owner") throw new AuthError("Owner access required", 403);
       const client = await pool.connect();
       try {
