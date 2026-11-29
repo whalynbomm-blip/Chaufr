@@ -573,7 +573,13 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
       const result = await pool.query(
         "SELECT t.id, t.pickup_label, t.destination_label, t.distance_km, t.duration_minutes, " +
         "t.quoted_total, t.driver_earnings, t.quote_expires_at, t.requested_at, sr.scheduled_for, " +
-        "t.fare_snapshot->>'vehicleCategory' AS vehicle_category " +
+        "t.fare_snapshot->>'vehicleCategory' AS vehicle_category, " +
+        "(SELECT NULLIF(e.details->>'distanceKm','')::numeric FROM trip_events e " +
+        " WHERE e.trip_id=t.id AND e.event_type='dispatch_offered' AND e.details->>'driverUserId'=$1 " +
+        " ORDER BY e.created_at DESC LIMIT 1) AS pickup_distance_km, " +
+        "(SELECT e.details->>'pickupDistanceSource' FROM trip_events e " +
+        " WHERE e.trip_id=t.id AND e.event_type='dispatch_offered' AND e.details->>'driverUserId'=$1 " +
+        " ORDER BY e.created_at DESC LIMIT 1) AS pickup_distance_source " +
         "FROM trips t JOIN trip_offers o ON o.trip_id = t.id LEFT JOIN scheduled_rides sr ON sr.trip_id=t.id " +
         "WHERE t.status = 'requested' AND t.driver_user_id IS NULL " +
         "AND o.driver_user_id = $1 AND o.status = 'pending' AND o.expires_at > now() " +
@@ -606,7 +612,7 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
             passengerFareZar: Number(row.quoted_total),
             commissionRate,
             tripDistanceKm: Number(row.distance_km),
-            pickupDistanceKm: 0,
+            pickupDistanceKm: Number(row.pickup_distance_km ?? 0),
             fuelConsumptionLPer100Km: consumption,
             fuelPricePerLitreZar: fuelPrice,
             operatingCostPerKmZar: operatingCost,
@@ -622,6 +628,8 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
             expectedDriverEarnings: Number(row.driver_earnings),
             estimatedOperatingCost: profit.estimatedCostZar,
             estimatedNetEarnings: estimatedNet,
+            pickupDistanceKm: row.pickup_distance_km == null ? null : Number(row.pickup_distance_km),
+            pickupDistanceSource: row.pickup_distance_source ?? "not_available",
             minimumNetPerTrip: Number(settings.minimum_net_per_trip ?? 0),
             vehicleCategory: row.vehicle_category,
             scheduledFor: row.scheduled_for ?? null,
