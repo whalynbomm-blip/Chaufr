@@ -12,13 +12,14 @@ android {
     targetSdk = 35
     versionCode = 1
     versionName = "0.1.0"
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     val paymentsEnabled = providers.gradleProperty("chaufrPaymentsEnabled").orNull?.toBooleanStrictOrNull() ?: false
     buildConfigField("boolean", "PAYMENTS_ENABLED", paymentsEnabled.toString())
-    buildConfigField("String", "CHAUFR_API_BASE_URL", "\"${providers.gradleProperty("chaufrApiBaseUrl").orNull ?: ""}\"")
-    buildConfigField("String", "FIREBASE_API_KEY", "\"${providers.gradleProperty("firebaseApiKey").orNull ?: ""}\"")
-    buildConfigField("String", "FIREBASE_APP_ID", "\"${providers.gradleProperty("firebaseAppId").orNull ?: ""}\"")
-    buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${providers.gradleProperty("firebaseProjectId").orNull ?: ""}\"")
-    buildConfigField("String", "FIREBASE_SENDER_ID", "\"${providers.gradleProperty("firebaseSenderId").orNull ?: ""}\"")
+    buildConfigField("String", "CHAUFR_API_BASE_URL", "\"\${providers.gradleProperty("chaufrApiBaseUrl").orNull ?: ""}\"")
+    buildConfigField("String", "FIREBASE_API_KEY", "\"\${providers.gradleProperty("firebaseApiKey").orNull ?: ""}\"")
+    buildConfigField("String", "FIREBASE_APP_ID", "\"\${providers.gradleProperty("firebaseAppId").orNull ?: ""}\"")
+    buildConfigField("String", "FIREBASE_PROJECT_ID", "\"\${providers.gradleProperty("firebaseProjectId").orNull ?: ""}\"")
+    buildConfigField("String", "FIREBASE_SENDER_ID", "\"\${providers.gradleProperty("firebaseSenderId").orNull ?: ""}\"")
     val mapsKey = providers.gradleProperty("chaufrGoogleMapsApiKey").orNull ?: ""
     manifestPlaceholders["MAPS_API_KEY"] = mapsKey
     buildConfigField("String", "GOOGLE_MAPS_API_KEY", "\"$mapsKey\"")
@@ -44,5 +45,8 @@ dependencies {
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
   implementation("com.google.firebase:firebase-messaging:24.1.0")
+  androidTestImplementation("androidx.test:core:1.6.1")
+  androidTestImplementation("androidx.test:runner:1.6.2")
+  androidTestImplementation("androidx.test.ext:junit:1.2.1")
   debugImplementation("androidx.compose.ui:ui-tooling")
 }
