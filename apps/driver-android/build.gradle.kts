@@ -18,11 +18,11 @@ android {
     manifestPlaceholders["MAPS_API_KEY"] = mapsKey
     buildConfigField("String", "GOOGLE_MAPS_API_KEY", "\"$mapsKey\"")
     buildConfigField("boolean", "PAYMENTS_ENABLED", paymentsEnabled.toString())
-    buildConfigField("String", "CHAUFR_API_BASE_URL", "\"\${providers.gradleProperty("chaufrApiBaseUrl").orNull ?: ""}\"")
-    buildConfigField("String", "FIREBASE_API_KEY", "\"\${providers.gradleProperty("firebaseApiKey").orNull ?: ""}\"")
-    buildConfigField("String", "FIREBASE_APP_ID", "\"\${providers.gradleProperty("firebaseAppId").orNull ?: ""}\"")
-    buildConfigField("String", "FIREBASE_PROJECT_ID", "\"\${providers.gradleProperty("firebaseProjectId").orNull ?: ""}\"")
-    buildConfigField("String", "FIREBASE_SENDER_ID", "\"\${providers.gradleProperty("firebaseSenderId").orNull ?: ""}\"")
+    buildConfigField("String", "CHAUFR_API_BASE_URL", "\"${providers.gradleProperty("chaufrApiBaseUrl").orNull ?: ""}\"")
+    buildConfigField("String", "FIREBASE_API_KEY", "\"${providers.gradleProperty("firebaseApiKey").orNull ?: ""}\"")
+    buildConfigField("String", "FIREBASE_APP_ID", "\"${providers.gradleProperty("firebaseAppId").orNull ?: ""}\"")
+    buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${providers.gradleProperty("firebaseProjectId").orNull ?: ""}\"")
+    buildConfigField("String", "FIREBASE_SENDER_ID", "\"${providers.gradleProperty("firebaseSenderId").orNull ?: ""}\"")
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
