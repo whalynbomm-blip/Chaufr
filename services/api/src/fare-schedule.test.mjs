@@ -35,6 +35,17 @@ const config = {
 const quote = (durationMinutes, trafficLevel = "normal", vehicleCategory = "standard", distanceKm = 2) =>
   calculateFare({ distanceKm, durationMinutes, vehicleCategory, trafficLevel }, config);
 
+test("keeps owner-approved duration bands fixed unless smoothing is explicitly enabled", () => {
+  const fixedConfig = { ...config };
+  delete fixedConfig.smartFareSettings;
+  const fixedQuote = calculateFare({ distanceKm: 2, durationMinutes: 25, vehicleCategory: "standard" }, fixedConfig);
+  assert.equal(fixedQuote.passengerTotal, 100);
+
+  const smoothedConfig = { ...config, smartFareSettings: { smoothDurationTransitions: true } };
+  const smoothedQuote = calculateFare({ distanceKm: 2, durationMinutes: 25, vehicleCategory: "standard" }, smoothedConfig);
+  assert.ok(smoothedQuote.passengerTotal < 100);
+});
+
 test("applies the short journey starting fare", () => {
   assert.equal(quote(7).passengerTotal, 40);
 });
