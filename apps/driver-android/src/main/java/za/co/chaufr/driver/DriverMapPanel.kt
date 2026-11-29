@@ -44,8 +44,6 @@ fun DriverMapPanel() {
 
     LaunchedEffect(Unit) {
         if (!hasMapInternet(context)) mapError = "No internet connection. The map will appear when you reconnect."
-        try { MapLibre.getInstance(context) }
-        catch (_: Exception) { mapError = "Map unavailable. Check your internet connection and try again." }
     }
 
     var mapView by remember { mutableStateOf<MapView?>(null) }
@@ -85,6 +83,7 @@ fun DriverMapPanel() {
             AndroidView(
                 modifier = Modifier.fillMaxWidth().height(190.dp),
                 factory = { ctx ->
+                    MapLibre.getInstance(ctx.applicationContext)
                     MapView(ctx).also { view ->
                         mapView = view
                         view.onCreate(Bundle())
