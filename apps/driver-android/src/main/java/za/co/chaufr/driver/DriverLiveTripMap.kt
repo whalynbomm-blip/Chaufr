@@ -3,6 +3,8 @@ package za.co.chaufr.driver
 import android.location.Location
 import android.Manifest
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +48,7 @@ import java.time.Duration
 @Composable
 fun DriverLiveTripMap(trip: JSONObject) {
     val context = LocalContext.current
+    val mapHasInternet = remember(context) { driverTripMapHasInternet(context) }
     val route = trip.optJSONObject("route") ?: JSONObject()
     val pickup = route.optJSONObject("pickup")?.let { LatLng(it.optDouble("latitude"), it.optDouble("longitude")) }
     val destination = route.optJSONObject("destination")?.let { LatLng(it.optDouble("latitude"), it.optDouble("longitude")) }
@@ -68,6 +71,7 @@ fun DriverLiveTripMap(trip: JSONObject) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("LIVE NAVIGATION", color = Color(0xFF14243A), fontWeight = FontWeight.Bold)
             OpenMapLibreTripView(pickup, destination, driverPoint, points)
+            if (!mapHasInternet) Text("Map unavailable offline. Your pickup, destination and trip details remain visible; reconnect to load map tiles.", color = Color(0xFFB45309), fontWeight = FontWeight.SemiBold)
 
             Text(if (status == "accepted" || status == "driver_arriving") "Navigate to pickup" else "Navigate to destination", color = Color(0xFF14243A), fontWeight = FontWeight.SemiBold)
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF2878F0))
@@ -95,7 +99,7 @@ fun DriverLiveTripMap(trip: JSONObject) {
                 },
                 color = if (locationAgeSeconds != null && locationAgeSeconds <= 30) Color(0xFF16865B) else Color(0xFFB45309)
             )
-            Text("ETA and progress use the original Google route estimate and elapsed time, not live traffic or GPS-distance calculations. Follow road signs and drive safely.", color = Color(0xFF64748B))
+            Text("ETA and progress use the route estimate supplied by Chaufr and elapsed time. Live traffic and GPS-distance calculations are shown only when the relevant data is available. Follow road signs and drive safely.", color = Color(0xFF64748B))
         }
     }
 }
@@ -162,7 +166,7 @@ private fun OpenMapLibreTripView(
                 view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 view.getMapAsync { map ->
                     map.setStyle("https://tiles.openfreemap.org/styles/liberty") {
-                        val target = movingPoint ?: pickup ?: destination ?: LatLng(-33.9249, -18.4241)
+                        val target = movingPoint ?: pickup ?: destination ?: LatLng(-33.9249, 18.4241)
                         map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder().target(target).zoom(13.0).build()
                         pickup?.let { map.addMarker(MarkerOptions().position(it).title("Pickup")) }
                         destination?.let { map.addMarker(MarkerOptions().position(it).title("Destination")) }
@@ -189,4 +193,11 @@ private fun OpenMapLibreTripView(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+}
+
+private fun driverTripMapHasInternet(context: Context): Boolean {
+    val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
