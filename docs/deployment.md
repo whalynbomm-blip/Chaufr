@@ -29,7 +29,7 @@ Set secrets and fare configuration only in the hosting provider's private enviro
 
 | Variable | Purpose |
 |---|---|
-| `PORT` | Port supplied by the host (usually injected automatically) |
+| `PORT` | Port supplied by the host (usually injected automatically) |\n| `CHAUFR_PAYMENTS_ENABLED` | Must remain `false` or unset during core development; set to `true` only after owner approval and successful payment sandbox acceptance |
 | `DATABASE_URL` | Managed PostgreSQL connection string |
 | `DB_SSL` | Set `true` when the database provider requires TLS |
 | `VEHICLE_DATA_ENCRYPTION_KEY` | Private base64-encoded 32-byte key for encrypted driver vehicle/licence data |
@@ -47,7 +47,7 @@ Set secrets and fare configuration only in the hosting provider's private enviro
 | `FARE_FUEL_PRICE_PER_LITRE` | Configured fuel price per litre |
 | `FARE_FUEL_STANDARD_L100KM`, `FARE_FUEL_COMFORT_L100KM`, `FARE_FUEL_XL_L100KM` | Fuel consumption assumptions by vehicle category |
 
-Generate private keys with `openssl rand -base64 32`. The Android Firebase configuration values are separate CI secrets: `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_PROJECT_ID`, and `FIREBASE_SENDER_ID`. Android builds also need `chaufrApiBaseUrl` and passenger map key `chaufrGoogleMapsApiKey` as protected Gradle properties. The `chaufrPaymentsEnabled` Gradle property defaults to `false`; leave it false throughout core development and enable it only in the final payment-gateway stage. Restrict the Android Maps key to the passenger app package and signing certificate, and restrict the server key to Routes API.
+Generate private keys with `openssl rand -base64 32`. The Android Firebase configuration values are separate CI secrets: `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_PROJECT_ID`, and `FIREBASE_SENDER_ID`. Android builds also need `chaufrApiBaseUrl` and passenger map key `chaufrGoogleMapsApiKey` as protected Gradle properties. The API-side `CHAUFR_PAYMENTS_ENABLED` environment variable and Android `chaufrPaymentsEnabled` Gradle property both default to `false`; leave both false throughout core development and enable them only together in the final payment-gateway stage after owner approval. Merely adding Paystack credentials does not activate the API. Restrict the Android Maps key to the passenger app package and signing certificate, and restrict the server key to Routes API.
 
 Do not use sample values as live commercial pricing without approval and validation.
 
@@ -66,7 +66,7 @@ For local pre-payment end-to-end testing only, the daily activation requirement 
 
 1. Select and authorize the hosting provider and deployment project.
 2. Configure production fare rules and verify the health endpoint.
-3. Connect PostgreSQL and apply all versioned migrations through `0028`. Before applying `0028`, run the active-trip duplicate preflight in `services/api/migrations/README.md`; resolve any returned records through an authorised operational review before creating the unique index.
+3. Connect PostgreSQL and apply all versioned migrations through `0029`. Before applying `0028`, run the active-trip duplicate preflight in `services/api/migrations/README.md`; resolve any returned records through an authorised operational review before creating the unique index.
 4. Provision the owner account securely through a trusted database operator; public registration must never grant owner privileges.
 5. Review the owner pricing console at `/owner`, approve all fare bands and verify audit events before allowing public trip requests.
 6. Connect a routing provider and calculate routes on trusted server-side infrastructure.
