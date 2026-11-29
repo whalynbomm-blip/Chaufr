@@ -582,7 +582,7 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
         " ORDER BY e.created_at DESC LIMIT 1) AS pickup_distance_source " +
         "FROM trips t JOIN trip_offers o ON o.trip_id = t.id LEFT JOIN scheduled_rides sr ON sr.trip_id=t.id " +
         "WHERE t.status = 'requested' AND t.driver_user_id IS NULL " +
-        "AND o.driver_user_id = $1 AND o.status = 'pending' AND o.expires_at > now() " +
+        "AND o.driver_user_id = $1::uuid AND o.status = 'pending' AND o.expires_at > now() " +
         "AND t.quote_expires_at > now() ORDER BY o.offered_at ASC LIMIT 50",
         [driver.id],
       );
