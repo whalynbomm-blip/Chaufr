@@ -19,7 +19,7 @@ Chaufr is an independent South African ride-hailing platform developed as a GitH
 
 ## Safety and convenience
 
-The codebase includes trusted-contact management, SOS event recording, 12-hour live trip-sharing links, GPS-based route-deviation/unusual-stop alerts, report/block workflows, one-off scheduled rides, recurring weekday bookings, passenger pickup reminders, scheduled pickup indicators for drivers and Saver/Standard/Priority matching preferences. Driver dispatch uses traffic-aware road distance and ETA when Google Routes is configured; if routing is unavailable, the system falls back to straight-line distance and the app labels the estimate as a fallback rather than presenting it as a road measurement. These features require production configuration and field testing; SOS is not an emergency-response service.
+The codebase includes trusted-contact management, SOS event recording, 12-hour live trip-sharing links, GPS-based route-deviation/unusual-stop alerts, report/block workflows, one-off scheduled rides, recurring weekday bookings, passenger pickup reminders, scheduled pickup indicators for drivers and Saver/Standard/Priority matching preferences. Driver dispatch uses OpenStreetMap OSRM road distance and ETA; it does not claim live traffic data. These features require production configuration and field testing; SOS is not an emergency-response service.
 
 ## Zero-cost mobile mapping standard
 
