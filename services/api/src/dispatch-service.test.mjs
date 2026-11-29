@@ -44,12 +44,12 @@ test("dispatch selects the shortest traffic-aware ETA, not the closest straight-
   assert.equal(result.estimatedPickupMinutes, 4);
   assert.equal(result.distanceKm, 1.5);
   assert.equal(result.straightLineDistanceKm, 1.8);
-  assert.equal(result.pickupDistanceSource, "traffic_aware_road_route");
+  assert.equal(result.pickupDistanceSource, "openstreetmap_road_route");
   const insert = pool.calls.find((call) => call.sql.includes("INSERT INTO trip_offers"));
   assert.equal(insert.params[1], "driver-fast");
 });
 
-test("dispatch falls back to nearest eligible driver when Google Routes fails", async () => {
+test("dispatch falls back to nearest eligible driver when OpenStreetMap routing fails", async () => {
   const pool = fakePool([
     { driver_user_id: "driver-near", latitude: -33.91, longitude: 18.41, distance_km: "1.0" },
     { driver_user_id: "driver-far", latitude: -33.92, longitude: 18.42, distance_km: "2.0" },
