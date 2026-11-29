@@ -284,7 +284,7 @@ private fun PassengerHome() {
                     Column(modifier = Modifier.padding(17.dp)) {
                         Text("YOUR JOURNEY", color = ChaufrMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                         Spacer(Modifier.height(12.dp))
-                        GoogleMapsRoutePicker(
+                        OpenStreetMapRoutePicker(
                             pickup = pickupPoint,
                             destination = destinationPoint,
                             encodedRoute = encodedRoute,
