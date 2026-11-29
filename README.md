@@ -5,7 +5,7 @@ Chaufr is an independent South African ride-hailing platform developed as a GitH
 ## Products
 
 - **Passenger Android app** — account access, pickup/destination selection, upfront fares, Saver/Standard/Priority matching preferences, immediate and scheduled bookings, trip status/history, rewards, cancellation controls, trusted-contact management and support.
-- **Driver Android app** — onboarding, vehicle and document submissions, online/offline availability, live trip offers and management, scheduled pickup indicators, earnings, trusted-contact management and support.
+- **Driver Android app** — onboarding, vehicle and document submissions, online/offline availability, assigned ride offers ranked by estimated net return, pickup-inclusive cost estimates when dispatch route data is available, scheduled pickup indicators, earnings, trusted-contact management and support.
 - **Owner web console** — protected operations, driver and vehicle verification, safety moderation, fare configuration, refund review, payout processing and financial oversight.
 - **Shared API** — PostgreSQL-backed authentication, routing/fare calculation, dispatch, driver earnings, scheduled reminders, ratings, support tickets, identity-document review, notifications and Safety Shield. Payment adapters are present but intentionally disabled until the final gateway stage.
 
@@ -19,7 +19,7 @@ Chaufr is an independent South African ride-hailing platform developed as a GitH
 
 ## Safety and convenience
 
-The codebase includes trusted-contact management, SOS event recording, 12-hour live trip-sharing links, GPS-based route-deviation/unusual-stop alerts, report/block workflows, one-off scheduled rides, recurring weekday bookings, passenger pickup reminders, scheduled pickup indicators for drivers and Saver/Standard/Priority matching preferences. These features require production configuration and field testing; SOS is not an emergency-response service.
+The codebase includes trusted-contact management, SOS event recording, 12-hour live trip-sharing links, GPS-based route-deviation/unusual-stop alerts, report/block workflows, one-off scheduled rides, recurring weekday bookings, passenger pickup reminders, scheduled pickup indicators for drivers and Saver/Standard/Priority matching preferences. Driver dispatch uses traffic-aware road distance and ETA when Google Routes is configured; if routing is unavailable, the system falls back to straight-line distance and the app labels the estimate as a fallback rather than presenting it as a road measurement. These features require production configuration and field testing; SOS is not an emergency-response service.
 
 ## Mobile app redesign
 
@@ -27,7 +27,7 @@ The approved role-based navigation and live-trip-map implementation plan is in [
 
 ## Current verification
 
-The feature branch `feature/payments-payouts-verification` contains the core passenger and driver workflows, Safety Shield, scheduled ride management, trusted contacts, ratings, support tickets, driver earnings and encrypted driver verification-document workflow. Payment adapter code remains in the branch but the Android payment UI is disabled by default with `chaufrPaymentsEnabled=false`; gateway setup and activation are reserved for the final stage.
+The feature branch `feature/payments-payouts-verification` contains the core passenger and driver workflows, Safety Shield, scheduled ride management, trusted contacts, ratings, support tickets, driver earnings and encrypted driver verification-document workflow. The latest driver-profitability refinement carries the selected dispatch pickup distance into the assigned-offer response so the net estimate includes both pickup and passenger-trip operating costs when a dispatch route measurement is available. Older offers without route metadata are explicitly shown as trip-leg-only estimates. Payment adapter code remains in the branch but the Android payment UI is disabled by default with `chaufrPaymentsEnabled=false`; gateway setup and activation are reserved for the final stage.
 
 GitHub Actions builds the API and runs PostgreSQL-backed integration tests on the feature branch. The Android workflow produces passenger and driver debug APKs as a downloadable artifact. The latest selfie-verification build is being checked; do not treat an older artifact as the latest build. Debug APKs are review builds only, not signed release builds.
 
