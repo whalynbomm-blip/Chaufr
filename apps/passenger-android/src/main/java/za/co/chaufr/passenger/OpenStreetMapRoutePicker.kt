@@ -71,8 +71,6 @@ fun OpenStreetMapRoutePicker(
 
     LaunchedEffect(Unit) {
         if (!hasMapInternet(context)) mapError = "No internet connection. The map may not load until you reconnect. You can still enter an address when service returns."
-        try { MapLibre.getInstance(context) }
-        catch (error: Exception) { mapError = "Map could not start. Check your internet connection and try again." }
     }
 
     DisposableEffect(lifecycleOwner, mapView) {
@@ -132,6 +130,7 @@ fun OpenStreetMapRoutePicker(
             AndroidView(
                 modifier = Modifier.fillMaxWidth().height(235.dp),
                 factory = { ctx ->
+                    MapLibre.getInstance(ctx.applicationContext)
                     MapView(ctx).also { view ->
                         mapView = view
                         view.onCreate(Bundle())
