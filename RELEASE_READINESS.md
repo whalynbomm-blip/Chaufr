@@ -1,61 +1,79 @@
 # Chaufr Release Readiness Checklist
 
-Branch: `feature/payments-payouts-verification`
-Current build gate: CI green on commit `28aa2805cbba6907c79a75d5743ba2583fefe4df`.
+Branch: `feature/mobile-backend-account-fare-fixes`
+Pull request: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2)
+Current state: feature branch only; PR remains unmerged.
 
-This checklist separates code/CI work from environment setup and real-world acceptance. A green build does not mean the service is deployed or ready for public rides.
+This checklist separates repository work from account setup and physical-device acceptance. A green build does not mean the service is deployed or ready for public rides.
+
+## Repository implementation
+
+- [x] Dedicated passenger Booking destination with MapLibre/OpenStreetMap pickup and destination selection, server fare preview and booking confirmation.
+- [x] Dedicated driver Offers destination with assigned offer details and ACCEPT / PASS actions.
+- [x] Offer-specific MapLibre route preview using the pickup, destination and encoded route stored with that trip; unavailable route data is labelled rather than guessed.
+- [x] Shared MapLibre/OpenStreetMap mapping standard in both Android apps; no Google Maps SDK or Google Maps API key required.
+- [x] OSRM/OpenStreetMap road-route estimates with a clearly labelled straight-line fallback.
+- [x] Preserve fare bands, vehicle category multipliers, Saver/Standard/Priority dispatch, R30 daily activation, 12% standard commission and reward-ride rules.
+- [x] Keep payment processing disabled by default.
+- [x] Use `crypto.randomInt` for six-digit trusted-contact verification codes instead of modulo-reducing random bytes.
+- [x] Add a regression test for route data returned to assigned driver offers.
+- [x] Run CodeQL on this feature branch.
 
 ## Automated checks
 
-- [x] Passenger and driver Android debug builds
-- [x] Fare engine tests
-- [x] CodeQL security analysis
-- [x] Document-review serialization regression test
-- [x] Latest bank-proof verification regression test
-- [x] Vehicle document expiry validation and online eligibility tests
-- [x] Duplicate refund/webhook/payout safety coverage
-- [x] Scheduled dispatch recovery and cancellation safeguards
+The previous baseline run passed both Android debug builds, fare-engine/PostgreSQL integration tests and CodeQL. The latest commits add offer-route API/UI work and a new regression test; the updated workflow results must be green before APK handover.
+
+- [x] Previous passenger and driver Android debug builds
+- [x] Previous fare-engine and PostgreSQL integration tests
+- [x] Previous CodeQL analysis completed
+- [ ] Latest Android builds after offer-map changes
+- [ ] Latest API unit and PostgreSQL integration tests after offer-route regression test
+- [ ] Latest CodeQL scan and review of any remaining alerts
 
 ## Owner / operator tasks — no production activity has been performed
 
-- [ ] Review and apply pending database migrations in order (verify the migration ledger first; migrations 0027–0029 are present in the branch)
-- [ ] Deploy API to a staging environment and set a staging-only API URL for Android builds
-- [ ] Configure staging database, encryption key, and environment secrets securely
-- [ ] Configure Firebase/FCM and SMS provider credentials; test delivery and opt-out/permission behavior
-- [ ] Configure Google Maps/Routing key and required restrictions
-- [ ] Configure document storage/encryption and retention policy
-- [ ] Configure owner dashboard access and test owner authorization
-- [ ] Confirm lawful POPIA privacy notice, consent, retention and incident-response procedures
+- [ ] Deploy the API to a staging environment using `render.yaml` (or another approved host).
+- [ ] Provision the staging PostgreSQL database and apply migrations in order after checking the migration ledger.
+- [ ] Configure server encryption, session, SMS and other required secrets in the hosting provider; never put secrets in Git or chat.
+- [ ] Add the staging HTTPS API URL as the GitHub Actions secret `CHAUFR_API_BASE_URL`, then build APKs with that URL.
+- [ ] Configure Firebase/FCM and SMS provider credentials; test delivery and permission/opt-out behavior.
+- [ ] Configure secure document storage, encryption and retention policy.
+- [ ] Configure owner dashboard access and test owner authorization.
+- [ ] Confirm lawful POPIA privacy notice, consent, retention and incident-response procedures.
+- [ ] Confirm OpenStreetMap/OpenFreeMap, Nominatim and OSRM service policies and capacity. Public endpoints are suitable for development only within their usage policies; plan a reliable/self-hosted service before scaling.
 
 ## Real-device acceptance (passenger + driver phones)
 
-- [ ] Install both debug APKs; verify icon, first launch, registration and login
-- [ ] Passenger booking, fare display, request, cancellation and trip history
-- [ ] Driver registration; vehicle and licence/roadworthy uploads; selfie review
-- [ ] Owner approves and rejects documents; verify driver availability gating
-- [ ] Driver online/offline, offer receive/accept/decline, pickup, start and completion
-- [ ] GPS updates, map route, background tracking and passenger ETA accuracy
-- [ ] Scheduled and recurring rides, reminders and dispatch recovery
-- [ ] SOS, trusted contacts, contact verification, trip sharing, report/block
-- [ ] Support ticket creation, owner reply and passenger/driver follow-up
-- [ ] Rewards, ratings and correct commercial-rule calculations
-- [ ] Network loss, app force-close, battery restrictions, permissions and recovery
+- [ ] Install both debug APKs; verify app names/icons, first launch, registration and login.
+- [ ] Passenger booking, fare display, request, cancellation and trip history.
+- [ ] Driver registration; vehicle, licence, roadworthy and selfie uploads.
+- [ ] Owner approves and rejects documents; verify driver availability gating.
+- [ ] Driver online/offline, assigned offer, offer-specific map, accept/pass, pickup, start and completion.
+- [ ] GPS updates, MapLibre map tiles, road-route preview, background tracking and passenger ETA accuracy.
+- [ ] Scheduled and recurring rides, reminders and dispatch recovery.
+- [ ] SOS, trusted contacts, contact verification, trip sharing, report/block.
+- [ ] Support tickets, owner reply and passenger/driver follow-up.
+- [ ] Rewards, ratings and commercial-rule calculations.
+- [ ] Network loss, app force-close, battery restrictions, permissions and recovery.
 
 ## Payments — explicitly deferred and disabled
 
-- [ ] Test Paystack in sandbox only after staging acceptance
-- [ ] Validate checkout/webhook idempotency and refund reconciliation
-- [ ] Validate payouts with provider test accounts and reconciliation
-- [ ] Obtain explicit owner approval before production credentials or live payment enablement
+- [ ] Test payment provider in sandbox only after staging acceptance.
+- [ ] Validate checkout/webhook idempotency and refund reconciliation.
+- [ ] Validate payouts with provider test accounts and reconciliation.
+- [ ] Obtain explicit owner approval before production credentials or live payment enablement.
 
 ## Launch blockers / known limits
 
-- Account recovery and phone/email ownership verification need a production-ready delivery and verification workflow.
-- ETA/live routing needs real-device and staging validation; current ETA must not be marketed as traffic-perfect.
-- No physical-device testing, production deployment, live payment, or external emergency-service integration is claimed complete.
+- Staging API/database and required secrets have not been provisioned or verified from this repository workflow.
+- No physical-device testing or production deployment is claimed complete.
+- Account recovery and phone/email ownership verification need a production-ready delivery workflow.
+- ETA/live routing needs staging and real-device validation; estimates must not be marketed as traffic-perfect.
+- Public OSM ecosystem endpoints have usage policies and are not a guaranteed unlimited production backend.
 - Manual document review is not authoritative licensing/identity verification.
+- SOS records and alerts contacts through configured channels; the app does not dispatch emergency services.
 - Complete legal, privacy, security, backup/restore, monitoring and operational support review before public launch.
 
 ## Release decision
 
-Do not merge this draft PR, deploy production, or activate payment flows until the owner has reviewed the above gates and explicitly approved the release stage.
+Do not merge this draft PR, deploy production, or activate payment flows until the owner has reviewed the remaining gates and explicitly approved the release stage.
