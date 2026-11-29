@@ -9,6 +9,8 @@
  * Legacy mode remains available for older test/configuration callers until
  * their fare rules are migrated.
  */
+import { smoothDurationFare, applySmartFareAdjustments, auditFareQuote } from "./smartfare-controls.mjs";
+
 const roundMoney = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 function validateTrip({ distanceKm, durationMinutes, vehicleCategory }, fareConfig) {
@@ -82,8 +84,24 @@ function calculateScheduledFare(trip, fareConfig, consumption) {
   const distanceCharge = distanceKm * fareConfig.perKmRate;
   const operatingCost = distanceKm * fareConfig.operatingCostPerKm;
   const costRecoveryFloor = fareConfig.baseFare + distanceCharge + fuelCost + operatingCost;
-  const scheduledFare = (band.startingFare + trafficAdjustment) * categoryMultiplier;
+  const smartSettings = fareConfig.smartFareSettings ?? {};
+  const anchorFare = smartSettings.smoothDurationTransitions === false
+    ? band.startingFare
+    : smoothDurationFare(durationMinutes, sortedBands);
+  const categoryAnchor = anchorFare * categoryMultiplier;
+  const smartAdjustments = applySmartFareAdjustments({
+    anchorFare: categoryAnchor,
+    trafficAdjustment: trafficAdjustment * categoryMultiplier,
+    demandLevel: trip.demandLevel ?? "normal",
+    settings: smartSettings,
+  });
+  const scheduledFare = smartAdjustments.adjustedFare;
   const passengerTotal = roundMoney(Math.max(scheduledFare, costRecoveryFloor, fareConfig.minimumFare));
+  const fareAudit = auditFareQuote({
+    passengerFare: passengerTotal, anchorFare: categoryAnchor, costFloor: costRecoveryFloor,
+    trafficApplied: smartAdjustments.trafficApplied, demandApplied: smartAdjustments.demandApplied,
+    commissionRate: fareConfig.platformCommissionRate, settings: smartSettings,
+  });
 
   // Commission is 12% of the passenger fare, not an extra surcharge on top.
   const platformCommission = roundMoney(passengerTotal * fareConfig.platformCommissionRate);
@@ -97,7 +115,11 @@ function calculateScheduledFare(trip, fareConfig, consumption) {
     trafficLevel,
     breakdown: Object.freeze({
       durationStartingFare: roundMoney(band.startingFare),
-      trafficAdjustment: roundMoney(trafficAdjustment * categoryMultiplier),
+      smoothedDurationAnchor: roundMoney(anchorFare),
+      trafficAdjustment: roundMoney(smartAdjustments.trafficApplied),
+      demandAdjustment: roundMoney(smartAdjustments.demandApplied),
+      automaticAdjustmentCap: roundMoney(smartAdjustments.trafficCap),
+      fareAudit: fareAudit,
       vehicleCategoryMultiplier: categoryMultiplier,
       distanceCharge: roundMoney(distanceCharge),
       fuelCost: roundMoney(fuelCost),
