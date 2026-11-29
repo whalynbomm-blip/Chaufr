@@ -365,12 +365,15 @@ private fun PassengerHome() {
                                                 total = route.getDouble("passengerTotal"),
                                                 distanceKm = distanceKm,
                                                 durationMinutes = durationMinutes,
-                                                baseFare = breakdown.getDouble("baseFare"),
+                                                // The approved duration-band fare engine returns durationStartingFare;
+                                                // legacy configurations may still return baseFare.
+                                                baseFare = breakdown.optDouble("durationStartingFare", breakdown.optDouble("baseFare", 0.0)),
                                                 source = "LIVE API",
                                                 driverEarnings = breakdown.getDouble("driverEarnings"),
                                                 commission = breakdown.getDouble("platformCommission"),
                                                 distanceCharge = breakdown.getDouble("distanceCharge"),
-                                                timeCharge = breakdown.getDouble("timeCharge"),
+                                                // Duration-band quotes do not have a separate timeCharge component.
+                                                timeCharge = breakdown.optDouble("timeCharge", 0.0),
                                                 fuelCost = breakdown.getDouble("fuelCost"),
                                                 operatingCost = breakdown.getDouble("operatingCost")
                                             )
