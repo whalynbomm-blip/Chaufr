@@ -55,8 +55,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.libraries.places.api.Places
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -69,9 +67,6 @@ private val ChaufrGreen = Color(0xFF16865B)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (BuildConfig.GOOGLE_MAPS_API_KEY.isNotBlank() && !Places.isInitialized()) {
-            Places.initialize(applicationContext, BuildConfig.GOOGLE_MAPS_API_KEY)
-        }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = ChaufrBlue,
@@ -126,8 +121,8 @@ private fun PassengerHome() {
     val scope = rememberCoroutineScope()
     var pickup by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf("") }
-    var pickupPoint by remember { mutableStateOf<LatLng?>(null) }
-    var destinationPoint by remember { mutableStateOf<LatLng?>(null) }
+    var pickupPoint by remember { mutableStateOf<ChaufrLatLng?>(null) }
+    var destinationPoint by remember { mutableStateOf<ChaufrLatLng?>(null) }
     var routeQuoteToken by remember { mutableStateOf<String?>(null) }
     var encodedRoute by remember { mutableStateOf<String?>(null) }
     var vehicle by remember { mutableStateOf("Standard") }
@@ -294,7 +289,7 @@ private fun PassengerHome() {
                             destination = destinationPoint,
                             encodedRoute = encodedRoute,
                             driverLocation = tripStatusSnapshot?.optJSONObject("driver")?.optJSONObject("location")?.let {
-                                LatLng(it.optDouble("latitude"), it.optDouble("longitude"))
+                                ChaufrLatLng(it.optDouble("latitude"), it.optDouble("longitude"))
                             },
                             onPickupSelected = { label, point -> pickup = label; pickupPoint = point; preview = null; routeQuoteToken = null; encodedRoute = null; redeemReward = false; bookingMessage = "" },
                             onDestinationSelected = { label, point -> destination = label; destinationPoint = point; preview = null; routeQuoteToken = null; encodedRoute = null; bookingMessage = "" }
