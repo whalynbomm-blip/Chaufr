@@ -9,8 +9,9 @@ const safeEqual = (a, b) => {
   return left.length === right.length && timingSafeEqual(left, right);
 };
 
-export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_SECRET_KEY, webhookSecret = process.env.PAYSTACK_WEBHOOK_SECRET, fetchImpl = fetch } = {}) {
+export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_SECRET_KEY, webhookSecret = process.env.PAYSTACK_WEBHOOK_SECRET, enabled = process.env.CHAUFR_PAYMENTS_ENABLED === "true", fetchImpl = fetch } = {}) {
   const configured = () => {
+    if (!enabled) throw new AuthError("Chaufr payments are disabled until owner launch approval.", 503);
     if (!secretKey) throw new AuthError("Paystack is not configured. Contact Chaufr support.", 503);
   };
   const call = async (path, method = "GET", body) => {
