@@ -126,7 +126,7 @@ test("passenger trip history includes the persisted payment status", async () =>
 });
 
 
-test("passenger trip status returns a cached live traffic ETA from the latest driver GPS position", async () => {
+test("passenger trip status returns a cached OpenStreetMap road-route ETA from the latest driver GPS position", async () => {
   let routeCalls = 0;
   const pool = {
     connect: async () => { throw new Error("connect should not be used"); },
@@ -172,9 +172,9 @@ test("passenger trip status returns a cached live traffic ETA from the latest dr
   const passenger = { id: "passenger-1", role: "passenger" };
   const first = await service.getPassengerTripStatus(passenger, "123e4567-e89b-12d3-a456-426614174000");
   const second = await service.getPassengerTripStatus(passenger, "123e4567-e89b-12d3-a456-426614174000");
-  assert.equal(first.liveTrafficEtaMinutes, 11);
-  assert.equal(first.liveTrafficRemainingKm, 4.2);
-  assert.equal(second.liveTrafficEtaMinutes, 11);
+  assert.equal(first.liveRouteEtaMinutes, 11);
+  assert.equal(first.liveRouteRemainingKm, 4.2);
+  assert.equal(second.liveRouteEtaMinutes, 11);
   assert.equal(routeCalls, 1, "mobile refreshes should reuse the one-minute route cache");
 });
 
