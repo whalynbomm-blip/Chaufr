@@ -6,7 +6,7 @@ import { AuthError, createAuthService } from "./auth-service.mjs";
 import { createDriverService } from "./driver-service.mjs";
 import { createTripService } from "./trip-service.mjs";
 import { createOwnerService } from "./owner-service.mjs";
-import { createGoogleRoutesService } from "./google-routes.mjs";
+import { createOpenStreetMapRoutesService } from "./openstreetmap-routes.mjs";
 import { createPushService } from "./push-service.mjs";
 import { createSmsSender } from "./sms-sender.mjs";
 import { createFcmSender } from "./fcm-sender.mjs";
@@ -89,7 +89,7 @@ export const developmentFareConfig = () => ({
   },
 });
 
-export function createAppServer({ fareConfig = developmentFareConfig(), database = null, routesService = createGoogleRoutesService() } = {}) {
+export function createAppServer({ fareConfig = developmentFareConfig(), database = null, routesService = createOpenStreetMapRoutesService() } = {}) {
   const authService = database ? createAuthService(database) : null;
   const driverService = database ? createDriverService(database, undefined, fareConfig) : null;
   const ownerService = database ? createOwnerService(database, fareConfig) : null;
