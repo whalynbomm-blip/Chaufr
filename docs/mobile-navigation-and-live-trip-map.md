@@ -71,7 +71,8 @@ If location permission, network, map tiles, API or route data is unavailable, sh
 2. Keep passenger booking and driver offer review in their dedicated full-screen destinations; keep active-trip content in My Trips and use MapLibre/OpenStreetMap composables.
 3. Connect passenger map markers to the authorized live driver-location field returned by the active-trip API; connect driver map to actual device GPS and current trip coordinates.
 4. Add refresh lifecycle, stale-location UI, permission handling, route refresh and tests for completed/cancelled trips.
-5. Run API tests and build both Android debug APKs. Test on physical devices with real backend, Maps/Routes key, Firebase and location permissions before calling the map live or production-ready.
+5. Return the stored trip route (encoded polyline plus pickup/destination coordinates) only to the driver who currently owns the pending offer; render it on that offer's dedicated MapLibre card. If the route is absent or malformed, show the location labels and an explicit unavailable message rather than drawing a guessed route.
+6. Run API tests and build both Android debug APKs. Test on physical devices with the deployed staging API, OpenStreetMap-based services, Firebase and location permissions before calling the map live or production-ready. No Google Maps key is required.
 
 ## Non-negotiable compatibility rules
 
