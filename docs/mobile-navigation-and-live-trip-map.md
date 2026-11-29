@@ -10,23 +10,25 @@ Use a top app bar with a hamburger control that opens an expandable side drawer.
 
 ### Passenger destinations
 
-1. **Home** — Start your journey, pickup and destination selection, route preview, fare quote, Saver/Standard/Priority selection and ride request.
-2. **My Trips** — Active trip, scheduled and recurring rides, trip history, cancellations and receipts. When a trip is active, show a prominent return-to-trip action.
-3. **Rewards** — Ticket balance, progress to the nine-ticket reward, eligibility and reward history.
-4. **Safety** — SOS event/reporting, trusted contacts, trip sharing, emergency dialer shortcuts and safety information. Clearly state that the app does not dispatch emergency services.
-5. **More** — Wallet and payment methods (remain unavailable while payment activation is disabled), refunds, profile/account, verification, ratings, support tickets, notifications and settings.
+1. **Home** — A clean journey dashboard with a clear entry point to booking and a shortcut back to an active trip.
+2. **Booking** — Dedicated full-screen pickup and destination selection, MapLibre/OpenStreetMap map, server fare breakdown, vehicle category, Saver/Standard/Priority options and booking confirmation.
+3. **My Trips** — Active trip, scheduled and recurring rides, trip history, cancellations and receipts. When a trip is active, show a prominent return-to-trip action.
+4. **Rewards** — Ticket balance, progress to the nine-ticket reward, eligibility and reward history.
+5. **Safety** — SOS event/reporting, trusted contacts, trip sharing, emergency dialer shortcuts and safety information. Clearly state that the app does not dispatch emergency services.
+6. **More** — Wallet and payment methods (remain unavailable while payment activation is disabled), refunds, profile/account, verification, ratings, support tickets, notifications and settings.
 
 ### Driver destinations
 
-1. **Home** — Availability and activation state, incoming offers, current-trip shortcut and service status.
-2. **My Trips** — Current trip, accepted/arriving/pickup/in-progress/completed states, scheduled pickups and trip history.
-3. **Earnings** — Daily and lifetime totals, completed trips, commission breakdown, reward-ride earnings and payout history. Clearly label unsettled amounts as indicative until payment settlement is live.
-4. **Safety** — SOS event/reporting, trusted contacts, trip sharing, emergency dialer shortcuts and safety information. Clearly state that the app does not dispatch emergency services.
-5. **More** — Driver profile, vehicle, identity/licence document status, ratings and feedback, support tickets, notifications and settings. Bank/payout controls remain hidden while payments are disabled.
+1. **Home** — Availability and activation state, map/location context, current-trip shortcut and service status.
+2. **Offers** — Dedicated offer desk with assigned pickup and destination, route context, estimated distance/time, fare, driver earnings after commission, estimated operating costs/net return, and clear ACCEPT / PASS actions.
+3. **My Trips** — Current trip, accepted/arriving/pickup/in-progress/completed states, scheduled pickups and trip history.
+4. **Earnings** — Daily and lifetime totals, completed trips, commission breakdown, reward-ride earnings and payout history. Clearly label unsettled amounts as indicative until payment settlement is live.
+5. **Safety** — SOS event/reporting, trusted contacts, trip sharing, emergency dialer shortcuts and safety information. Clearly state that the app does not dispatch emergency services.
+6. **More** — Driver profile, vehicle, identity/licence document status, ratings and feedback, support tickets, notifications and settings. Bank/payout controls remain hidden while payments are disabled.
 
 ## Live trip map
 
-The active-trip screen in both apps must contain a real Google Map, not a static illustration.
+The active-trip screen in both apps must contain an interactive MapLibre map using OpenStreetMap data, not a static illustration.
 
 ### Passenger map
 
@@ -61,12 +63,12 @@ The authenticated active-trip response should provide, when available:
 
 The driver location endpoint/service must persist and expose the latest permitted location to the passenger assigned to that trip only. Enforce trip membership and authorization server-side. Do not expose a driver's location to unrelated passengers or after the trip's authorized sharing window. Apply rate limits and retain only the location history needed for the trip/safety purpose.
 
-If location permission, network, API, Maps key or route data is unavailable, show an explicit unavailable/stale state and retain the last known value with its timestamp. Do not present stale data as live.
+If location permission, network, map tiles, API or route data is unavailable, show an explicit unavailable/stale state and retain the last known value with its timestamp. Do not present stale data as live.
 
 ## Implementation sequence
 
 1. Keep the role-specific top app bar and expandable side drawer consistent across Passenger and Driver apps. Ensure each destination opens its own screen, closes the drawer after selection and preserves existing feature panels without deleting or duplicating business logic.
-2. Move existing active-trip content into My Trips and integrate the Google Maps composables in both apps.
+2. Keep passenger booking and driver offer review in their dedicated full-screen destinations; keep active-trip content in My Trips and use MapLibre/OpenStreetMap composables.
 3. Connect passenger map markers to the authorized live driver-location field returned by the active-trip API; connect driver map to actual device GPS and current trip coordinates.
 4. Add refresh lifecycle, stale-location UI, permission handling, route refresh and tests for completed/cancelled trips.
 5. Run API tests and build both Android debug APKs. Test on physical devices with real backend, Maps/Routes key, Firebase and location permissions before calling the map live or production-ready.
