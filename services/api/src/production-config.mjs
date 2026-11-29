@@ -3,7 +3,6 @@ const required = [
   "VEHICLE_DATA_ENCRYPTION_KEY",
   "DOCUMENT_ENCRYPTION_KEY",
   "FARE_QUOTE_SIGNING_SECRET",
-  "GOOGLE_MAPS_SERVER_API_KEY",
 ];
 
 function decodeKey(name, value) {
