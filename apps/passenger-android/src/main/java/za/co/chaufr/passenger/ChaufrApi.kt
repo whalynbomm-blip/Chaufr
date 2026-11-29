@@ -114,8 +114,8 @@ object ChaufrApi {
 
     suspend fun computeRoute(
         baseUrl: String,
-        pickup: com.google.android.gms.maps.model.LatLng,
-        destination: com.google.android.gms.maps.model.LatLng,
+        pickup: ChaufrLatLng,
+        destination: ChaufrLatLng,
         vehicleCategory: String
     ): JSONObject = requestJson(
         baseUrl, "POST", "/v1/routes/preview",
@@ -130,8 +130,8 @@ object ChaufrApi {
         token: String,
         pickupLabel: String,
         destinationLabel: String,
-        origin: com.google.android.gms.maps.model.LatLng,
-        destination: com.google.android.gms.maps.model.LatLng,
+        origin: ChaufrLatLng,
+        destination: ChaufrLatLng,
         vehicleCategory: String,
         routeQuoteToken: String,
         redeemReward: Boolean = false,
