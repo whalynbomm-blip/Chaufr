@@ -85,9 +85,9 @@ function calculateScheduledFare(trip, fareConfig, consumption) {
   const operatingCost = distanceKm * fareConfig.operatingCostPerKm;
   const costRecoveryFloor = fareConfig.baseFare + distanceCharge + fuelCost + operatingCost;
   const smartSettings = fareConfig.smartFareSettings ?? {};
-  const anchorFare = smartSettings.smoothDurationTransitions === false
-    ? band.startingFare
-    : smoothDurationFare(durationMinutes, sortedBands);
+  const anchorFare = smartSettings.smoothDurationTransitions === true
+    ? smoothDurationFare(durationMinutes, sortedBands)
+    : band.startingFare;
   const categoryAnchor = anchorFare * categoryMultiplier;
   const smartAdjustments = applySmartFareAdjustments({
     anchorFare: categoryAnchor,
