@@ -575,10 +575,10 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
         "t.quoted_total, t.driver_earnings, t.quote_expires_at, t.requested_at, sr.scheduled_for, " +
         "t.fare_snapshot->>'vehicleCategory' AS vehicle_category, " +
         "(SELECT NULLIF(e.details->>'distanceKm','')::numeric FROM trip_events e " +
-        " WHERE e.trip_id=t.id AND e.event_type='dispatch_offered' AND e.details->>'driverUserId'=$1 " +
+        " WHERE e.trip_id=t.id AND e.event_type='dispatch_offered' AND e.details->>'driverUserId'=$1::text " +
         " ORDER BY e.created_at DESC LIMIT 1) AS pickup_distance_km, " +
         "(SELECT e.details->>'pickupDistanceSource' FROM trip_events e " +
-        " WHERE e.trip_id=t.id AND e.event_type='dispatch_offered' AND e.details->>'driverUserId'=$1 " +
+        " WHERE e.trip_id=t.id AND e.event_type='dispatch_offered' AND e.details->>'driverUserId'=$1::text " +
         " ORDER BY e.created_at DESC LIMIT 1) AS pickup_distance_source " +
         "FROM trips t JOIN trip_offers o ON o.trip_id = t.id LEFT JOIN scheduled_rides sr ON sr.trip_id=t.id " +
         "WHERE t.status = 'requested' AND t.driver_user_id IS NULL " +
