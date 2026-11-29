@@ -33,10 +33,10 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
   if (!pool || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool is required");
   if (!fareConfig) throw new TypeError("Server fare configuration is required");
 
-  // Recalculate traffic-aware remaining routes at most once per trip per minute.
+  // Recalculate OpenStreetMap remaining-route estimates at most once per trip per minute.
   // This prevents frequent mobile refreshes from creating excessive Routes API calls.
   const liveEtaCache = new Map();
-  const getLiveTrafficEstimate = async (tripId, origin, destination) => {
+  const getLiveRouteEstimate = async (tripId, origin, destination) => {
     if (!routesService?.computeRoute || !origin || !destination) return null;
     const now = Date.now();
     const cached = liveEtaCache.get(tripId);
@@ -44,9 +44,9 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
     try {
       const route = await routesService.computeRoute(origin, destination);
       const estimate = {
-        liveTrafficEtaMinutes: Number(route.durationMinutes),
-        liveTrafficRemainingKm: Number(route.distanceKm),
-        liveTrafficCalculatedAt: new Date(now).toISOString(),
+        liveRouteEtaMinutes: Number(route.durationMinutes),
+        liveRouteRemainingKm: Number(route.distanceKm),
+        liveRouteCalculatedAt: new Date(now).toISOString(),
       };
       liveEtaCache.set(tripId, { cachedAt: now, estimate });
       if (liveEtaCache.size > 200) liveEtaCache.delete(liveEtaCache.keys().next().value);
@@ -305,7 +305,7 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
       const locationIsRecent = trip.last_seen_at && (Date.now() - new Date(trip.last_seen_at).getTime()) <= 90_000;
       const liveTrafficEstimate = locationIsRecent && trip.driver_latitude != null && trip.driver_longitude != null &&
         trip.status === "in_progress"
-        ? await getLiveTrafficEstimate(trip.id,
+        ? await getLiveRouteEstimate(trip.id,
             { latitude: Number(trip.driver_latitude), longitude: Number(trip.driver_longitude) },
             trip.destination_location)
         : null;
@@ -523,7 +523,7 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
       const driverLocationIsRecent = trip?.driver_latitude != null && trip?.last_seen_at &&
         (Date.now() - new Date(trip.last_seen_at).getTime()) <= 90_000;
       const liveTrafficEstimate = trip && driverLocationIsRecent && trip.status === "in_progress"
-        ? await getLiveTrafficEstimate(trip.id,
+        ? await getLiveRouteEstimate(trip.id,
             { latitude: Number(trip.driver_latitude), longitude: Number(trip.driver_longitude) },
             trip.destination_location)
         : null;
