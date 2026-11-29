@@ -17,7 +17,7 @@ export function createOpenStreetMapRoutesService({
   signingSecret = process.env.FARE_QUOTE_SIGNING_SECRET,
   fetchImpl = globalThis.fetch,
 } = {}) {
-  const root = String(baseUrl).replace(/\\/+$/, "");
+  const root = String(baseUrl).replace(/\/+$/, "");
   const requestJson = async (url, label) => {
     let response;
     try {
