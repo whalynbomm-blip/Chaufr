@@ -2,7 +2,7 @@ name: Android app builds
 
 on:
   push:
-    branches: [main, feature/payments-payouts-verification]
+    branches: [main, feature/payments-payouts-verification, feature/mobile-backend-account-fare-fixes]
     paths:
       - "apps/**"
       - "*.gradle.kts"
