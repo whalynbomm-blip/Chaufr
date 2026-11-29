@@ -1,6 +1,7 @@
 package za.co.chaufr.passenger
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.os.Bundle
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +70,7 @@ fun OpenStreetMapRoutePicker(
     var selectionMessage by remember { mutableStateOf("Choose pickup, then destination. You can also tap the map.") }
 
     LaunchedEffect(Unit) {
+        if (!hasMapInternet(context)) mapError = "No internet connection. The map may not load until you reconnect. You can still enter an address when service returns."
         try { MapLibre.getInstance(context) }
         catch (error: Exception) { mapError = "Map could not start. Check your internet connection and try again." }
     }
@@ -246,4 +248,12 @@ private fun decodePolyline(encoded: String): List<ChaufrLatLng> {
         points.add(ChaufrLatLng(latitude / 100000.0, longitude / 100000.0))
     }
     return points
+}
+
+
+private fun hasMapInternet(context: Context): Boolean {
+    val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
