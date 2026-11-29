@@ -26,9 +26,9 @@ The previous baseline run passed both Android debug builds, fare-engine/PostgreS
 - [x] Previous passenger and driver Android debug builds
 - [x] Previous fare-engine and PostgreSQL integration tests
 - [x] Previous CodeQL analysis completed
-- [ ] Latest Android builds after offer-map changes
-- [ ] Latest API unit and PostgreSQL integration tests after offer-route regression test
-- [ ] Latest CodeQL scan and review of any remaining alerts
+- [x] Latest Android builds after offer-map and HTTPS hardening (run 46315117055; commit 4c644c8e8676c341ced7a9f86f38d2a7b03225f2)
+- [x] Latest fare-engine/API test workflow after offer-route regression test (run 46315119531)
+- [x] Latest CodeQL workflow completed successfully for Java/Kotlin and JavaScript (run 46315119549); review outstanding repository alerts separately before public release
 
 ## Owner / operator tasks — no production activity has been performed
 
