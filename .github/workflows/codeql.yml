@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/payments-payouts-verification
+      - feature/mobile-backend-account-fare-fixes
   pull_request:
     branches:
       - main
