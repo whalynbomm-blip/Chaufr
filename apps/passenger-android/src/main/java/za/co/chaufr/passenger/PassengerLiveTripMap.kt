@@ -14,18 +14,26 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import android.os.Bundle
+import android.view.ViewGroup
+import org.maplibre.android.MapLibre
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.annotations.PolylineOptions
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
-import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.Polyline
-import com.google.maps.android.compose.rememberCameraPositionState
-import com.google.android.gms.maps.CameraUpdateFactory
-import androidx.compose.runtime.LaunchedEffect
+import org.maplibre.android.geometry.LatLng
 import org.json.JSONObject
 import java.time.Instant
 import java.time.Duration
@@ -40,11 +48,6 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
     val driverPoint = location?.let { LatLng(it.optDouble("latitude"), it.optDouble("longitude")) }
     val encoded = route.optString("encodedPolyline")
     val points = remember(encoded) { decodeTripPolyline(encoded) }
-    val fallback = driverPoint ?: pickup ?: LatLng(-33.9249, 18.4241)
-    val camera = rememberCameraPositionState()
-    LaunchedEffect(driverPoint, pickup, destination) {
-        camera.animate(CameraUpdateFactory.newLatLngZoom(driverPoint ?: pickup ?: destination ?: fallback, 13f))
-    }
     val status = snapshot.optString("status")
     val duration = snapshot.optDouble("durationMinutes", 0.0)
     val started = snapshot.optString("startedAt")
@@ -60,16 +63,8 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("LIVE TRIP MAP", color = Color(0xFF14243A), fontWeight = FontWeight.Bold)
-            if (BuildConfig.GOOGLE_MAPS_API_KEY.isBlank()) {
-                Text("Map unavailable: the Google Maps Android API key has not been configured for this build.", color = Color(0xFF64748B))
-            } else {
-                GoogleMap(Modifier.fillMaxWidth().height(250.dp), cameraPositionState = camera) {
-                    pickup?.let { Marker(MarkerState(it), title = "Pickup") }
-                    destination?.let { Marker(MarkerState(it), title = "Destination") }
-                    driverPoint?.let { Marker(MarkerState(it), title = "Your driver", snippet = "Latest verified location") }
-                    if (points.size > 1) Polyline(points = points, color = Color(0xFF2878F0), width = 8f)
-                }
-            }
+            OpenMapLibreTripView(pickup, destination, driverPoint, points)
+
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Estimated trip progress", color = Color(0xFF64748B), fontWeight = FontWeight.Medium)
                 Text(if (status == "in_progress") "In progress" else status.replace("_", " ").replaceFirstChar { it.uppercase() }, color = Color(0xFF14243A), fontWeight = FontWeight.Bold)
@@ -138,4 +133,53 @@ private fun calculateRouteProgress(points: List<LatLng>, current: LatLng): Pair<
     val travelled = segmentLengths.take(nearestIndex).sum()
     val remaining = (total - travelled).coerceAtLeast(0.0)
     return ((travelled / total).toFloat().coerceIn(0f, 0.99f)) to (remaining / 1000.0)
+}
+
+@Composable
+private fun OpenMapLibreTripView(
+    pickup: LatLng?,
+    destination: LatLng?,
+    movingPoint: LatLng?,
+    routePoints: List<LatLng>
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var mapView by remember { mutableStateOf<MapView?>(null) }
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().height(250.dp),
+        factory = { ctx ->
+            MapLibre.getInstance(ctx)
+            MapView(ctx).also { view ->
+                mapView = view
+                view.onCreate(Bundle())
+                view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                view.getMapAsync { map ->
+                    map.setStyle("https://tiles.openfreemap.org/styles/liberty") {
+                        val target = movingPoint ?: pickup ?: destination ?: LatLng(-33.9249, -18.4241)
+                        map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder().target(target).zoom(13.0).build()
+                        pickup?.let { map.addMarker(MarkerOptions().position(it).title("Pickup")) }
+                        destination?.let { map.addMarker(MarkerOptions().position(it).title("Destination")) }
+                        movingPoint?.let { map.addMarker(MarkerOptions().position(it).title("Live location")) }
+                        if (routePoints.size > 1) map.addPolyline(PolylineOptions().addAll(routePoints).color(0xFF2878F0.toInt()).width(5f))
+                    }
+                }
+            }
+        },
+        update = { }
+    )
+    DisposableEffect(lifecycleOwner, mapView) {
+        val view = mapView
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> view?.onStart()
+                Lifecycle.Event.ON_RESUME -> view?.onResume()
+                Lifecycle.Event.ON_PAUSE -> view?.onPause()
+                Lifecycle.Event.ON_STOP -> view?.onStop()
+                Lifecycle.Event.ON_DESTROY -> view?.onDestroy()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 }
