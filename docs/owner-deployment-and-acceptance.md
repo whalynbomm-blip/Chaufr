@@ -8,9 +8,9 @@ The committed Blueprint uses Render Free resources solely to let the owner test 
 
 ## Create staging
 
-1. Open https://dashboard.render.com/blueprints and create a Blueprint from whalynbomm-blip/Chaufr, branch feature/payments-payouts-verification.
+1. Open https://dashboard.render.com/blueprints and create a Blueprint from whalynbomm-blip/Chaufr, branch feature/mobile-backend-account-fare-fixes.
 2. Render reads the root render.yaml; review the service/database names and confirm this is only temporary staging.
-3. Supply a Google Routes server key when prompted. Restrict it to the Routes API and server use.
+3. No Google Maps or Google Routes key is required for this staging setup. Chaufr uses MapLibre with OpenStreetMap and OSRM routing; the public OSRM demo endpoint is for low-volume testing only.
 4. Render generates independent vehicle-data, document-data and route-quote secrets. Do not replace them with shared values.
 5. After the first deploy, copy the service URL and set CHAUFR_API_BASE_URL in GitHub Actions secrets for Android review builds. Rebuild both apps after this is configured.
 6. Open https://<render-service>/health. Database should show connected. Push and SMS may show not configured until those optional providers are connected.
