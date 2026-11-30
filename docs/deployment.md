@@ -6,7 +6,7 @@ The API is container-ready (`services/api/Dockerfile`) and exposes `GET /health`
 
 ## Hosting requirements
 
-Selected provider: Render. A root-level render.yaml Blueprint is included for a temporary free staging environment. Do not use its free PostgreSQL database for real user data: free databases expire after 30 days and have no backups. Upgrade to paid always-on compute and paid PostgreSQL with backups/PITR before production.
+Selected zero-budget staging provider: Render Free for the API plus Supabase Free for PostgreSQL. The root-level render.yaml provisions only the API; set DATABASE_URL privately in Render to the Supabase Session pooler URI and keep DB_SSL=true. Follow docs/zero-budget-staging.md. Render Free may sleep; Supabase Free has limited storage/compute, may pause after inactivity and has no automatic backups. Synthetic test data only. Do not use free tiers for real users or production. Paid, backed-up infrastructure is required before launch.
 
 Render supports:
 - Docker deployments from the GitHub repository;
@@ -14,9 +14,14 @@ Render supports:
 - HTTPS public service URL;
 - environment variables and secret storage;
 - health checks against `/health`;
-- a managed PostgreSQL database when database integration is implemented.
+- an external PostgreSQL database through the private DATABASE_URL environment variable.
 
 ## Deployment settings
+
+- Staging database: Supabase Free PostgreSQL using Session pooler (not transaction pooler; migrations require session advisory locks)
+- Staging database TLS: DB_SSL=true
+- Do not create a Render-managed database for the R0 staging blueprint.
+
 
 - Repository: `whalynbomm-blip/Chaufr`
 - Dockerfile: `services/api/Dockerfile`
@@ -67,7 +72,7 @@ For local pre-payment end-to-end testing only, the daily activation requirement 
 
 ## Before public launch
 
-1. Select and authorize the hosting provider and deployment project.
+1. For R0 staging, create the free Supabase project and Render Blueprint as described in docs/zero-budget-staging.md. For production, select and authorize paid hosting and database resources.
 2. Configure production fare rules and verify the health endpoint.
 3. Connect PostgreSQL and apply all versioned migrations through `0029`. Before applying `0028`, run the active-trip duplicate preflight in `services/api/migrations/README.md`; resolve any returned records through an authorised operational review before creating the unique index.
 4. Provision the owner account securely through a trusted database operator; public registration must never grant owner privileges.
