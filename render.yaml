@@ -12,6 +12,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: CHAUFR_PAYMENTS_ENABLED
+        value: "false"
+      - key: FARE_RULE_VERSION
+        value: chaufr-staging-v1
       - key: PORT
         value: "10000"
       - key: DB_SSL
