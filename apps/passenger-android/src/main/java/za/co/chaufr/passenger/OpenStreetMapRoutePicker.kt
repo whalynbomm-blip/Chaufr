@@ -63,7 +63,7 @@ fun OpenStreetMapRoutePicker(
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var mapError by remember { mutableStateOf("") }
-    var fallbackStyleAttempted by remember { mutableStateOf(false) } }
+
     var searchText by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<OSMPlace>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
@@ -138,15 +138,6 @@ fun OpenStreetMapRoutePicker(
                         view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                         view.getMapAsync { liveMap ->
                             map = liveMap
-                            liveMap.addOnDidFinishLoadingStyleListener { mapError = "" }
-                            liveMap.addOnDidFailLoadingMapListener { failure ->
-                                if (!fallbackStyleAttempted) {
-                                    fallbackStyleAttempted = true
-                                    liveMap.setStyle("https://demotiles.maplibre.org/style.json")
-                                } else {
-                                    mapError = "Map failed to load: $failure. Check your connection and retry."
-                                }
-                            }
                             liveMap.setStyle("https://tiles.openfreemap.org/styles/liberty") {
                                 liveMap.cameraPosition = CameraPosition.Builder()
                                     .target(LatLng(-33.9249, 18.4241)).zoom(10.5).build()
