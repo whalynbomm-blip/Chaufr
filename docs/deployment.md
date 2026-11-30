@@ -37,7 +37,7 @@ Set secrets and fare configuration only in the hosting provider's private enviro
 | `DB_SSL` | Set `true` when the database provider requires TLS |
 | `VEHICLE_DATA_ENCRYPTION_KEY` | Private base64-encoded 32-byte key for encrypted driver vehicle/licence data |
 | `FARE_QUOTE_SIGNING_SECRET` | Private random signing key for server-issued route quotes |
-| `GOOGLE_MAPS_SERVER_API_KEY` | Server-restricted key with Google Routes API enabled |
+| `OSRM_BASE_URL` | OpenStreetMap OSRM routing endpoint; public demo endpoint is development-only |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Optional until push is enabled; full Firebase service-account JSON used by the API to send FCM notifications |
 | `DOCUMENT_ENCRYPTION_KEY` | Separate base64 32-byte key for encrypted identity and vehicle documents |
 | `FARE_RULE_VERSION` | Identifier for the active fare rules |
@@ -50,7 +50,7 @@ Set secrets and fare configuration only in the hosting provider's private enviro
 | `FARE_FUEL_PRICE_PER_LITRE` | Configured fuel price per litre |
 | `FARE_FUEL_STANDARD_L100KM`, `FARE_FUEL_COMFORT_L100KM`, `FARE_FUEL_XL_L100KM` | Fuel consumption assumptions by vehicle category |
 
-Generate private keys with `openssl rand -base64 32`. The Android Firebase configuration values are separate CI secrets: `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_PROJECT_ID`, and `FIREBASE_SENDER_ID`. Android builds also need `chaufrApiBaseUrl` and passenger map key `chaufrGoogleMapsApiKey` as protected Gradle properties. The API-side `CHAUFR_PAYMENTS_ENABLED` environment variable and Android `chaufrPaymentsEnabled` Gradle property both default to `false`; leave both false throughout core development and enable them only together in the final payment-gateway stage after owner approval. Merely adding Paystack credentials does not activate the API. Restrict the Android Maps key to the passenger app package and signing certificate, and restrict the server key to Routes API.
+Generate private keys with `openssl rand -base64 32`. The Android Firebase configuration values are separate CI secrets: `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_PROJECT_ID`, and `FIREBASE_SENDER_ID`. Android builds also need `chaufrApiBaseUrl` as a protected Gradle property. The current MapLibre/OpenStreetMap implementation does not require a Google Maps key. The API-side `CHAUFR_PAYMENTS_ENABLED` environment variable and Android `chaufrPaymentsEnabled` Gradle property both default to `false`; leave both false throughout core development and enable them only together in the final payment-gateway stage after owner approval. Merely adding Paystack credentials does not activate the API. The current MapLibre/OpenStreetMap implementation does not use Google Maps keys.
 
 Do not use sample values as live commercial pricing without approval and validation.
 
@@ -87,7 +87,7 @@ The API validates core production configuration before opening its listening por
 
 - `DATABASE_URL` — PostgreSQL connection URL.
 - `VEHICLE_DATA_ENCRYPTION_KEY` and `DOCUMENT_ENCRYPTION_KEY` — independent base64-encoded 32-byte keys.
-- `FARE_QUOTE_SIGNING_SECRET` and `GOOGLE_MAPS_SERVER_API_KEY`.
+- `FARE_QUOTE_SIGNING_SECRET`.
 Firebase and Twilio are optional at startup and should remain unconfigured until their integrations are ready. If Firebase is configured, `FIREBASE_SERVICE_ACCOUNT_JSON` must be valid service-account JSON with project ID, client email and private key. If any Twilio variable is configured, all of `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` (E.164) and `SMS_VERIFICATION_SECRET` (at least 32 bytes) are required and validated together.
 
 Generate encryption keys independently with `openssl rand -base64 32`. Put values in the hosting provider's secret manager, not GitHub source files, Docker build arguments, Android resources or chat. Rotate any credential that has ever been committed or exposed. Use separate Firebase projects and credentials for staging and production where possible. Restrict Google server keys to the Routes API and appropriate server/network restrictions.
