@@ -115,3 +115,32 @@ Manual review is not an automated authenticity check and does not guarantee that
 ## Deployment status
 
 No production host, database, domain, secret manager or live provider credentials are connected by this repository workflow. Deployment and real provider delivery therefore remain blocked until the owner provisions those external resources. Do not enable public rides or collect real identity documents before staging acceptance, POPIA/legal review and a tested backup/restore procedure.
+
+
+## Exact Render Docker settings (GitHub repository)
+
+The checked-in `render.yaml` and the API container workflow use the repository root as the checkout and `services/api` as the Docker build context. If configuring a Render service manually, use this exact combination:
+
+- Root Directory: leave blank
+- Runtime: Docker
+- Dockerfile Path: `services/api/Dockerfile`
+- Docker Context Directory: `services/api`
+- Health Check Path: `/health`
+- Branch: `feature/mobile-backend-account-fare-fixes` while testing this branch
+
+The Docker Context Directory is a **folder**, never the Dockerfile path. Do not set it to `services/api/Dockerfile`. The equivalent command used by GitHub Actions is `docker build --file services/api/Dockerfile services/api`. The API listens on the host-provided `PORT`; the Dockerfile's `EXPOSE 3000` is only image metadata.
+
+## Paystack sandbox configuration (host secrets only)
+
+The API's Paystack adapter is already in the repository. It creates a hosted checkout URL from the server-side stored trip amount or R30 driver activation amount; no payment page needs to be pre-created in the Paystack dashboard.
+
+After the API has a healthy HTTPS URL and the staging PostgreSQL database is connected, add these values privately in the hosting provider's environment settings:
+
+- `PAYSTACK_SECRET_KEY`: the Paystack **test** secret key (never the public key).
+- `PAYSTACK_WEBHOOK_SECRET`: only if using the timestamped signature format configured for the account; otherwise the South African HMAC signature is checked using `PAYSTACK_SECRET_KEY`.
+- `PAYSTACK_CALLBACK_URL`: optional HTTPS return URL in the passenger/driver app flow.
+- `PAYOUT_DATA_ENCRYPTION_KEY`: a separately generated base64 32-byte key, required before storing driver bank payout details.
+
+Keep `CHAUFR_PAYMENTS_ENABLED=false` during deployment and core staging. This allows safe deployment without activating new checkouts, refunds or payouts. Do not place any Paystack key in GitHub files, Actions logs, Android resources or chat. Do not use live keys. After the API is deployed, configure the Paystack dashboard webhook to `https://<your-api-host>/v1/webhooks/paystack`. The API verifies the raw-body signature and then verifies successful transactions directly with Paystack before updating Chaufr's ledger.
+
+The hosted checkout flow is not ready for live money movement merely because the adapter exists: sandbox acceptance, webhook delivery, duplicate-event tests, refunds, transfer failure/reversal handling, owner approval and reconciliation must all pass first.
