@@ -238,6 +238,7 @@ private fun PassengerHome() {
     ) {
       Surface(modifier = Modifier.fillMaxSize(), color = ChaufrBackground) {
         Column(modifier = Modifier.fillMaxSize()) {
+            if (selectedSection != "Booking") {
             Row(
                 modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -250,7 +251,8 @@ private fun PassengerHome() {
                 Spacer(Modifier.weight(1f))
                 Text("MENU", modifier = Modifier.clickable { scope.launch { drawerState.open() } }, color = ChaufrBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
-            Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            }
+            Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                 if (selectedSection == "Home") {
                     Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text("Start your journey", color = ChaufrNavy, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
