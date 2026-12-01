@@ -45,6 +45,8 @@ jobs:
           gradle-version: 8.9
       - name: Build passenger and driver debug APKs
         env:
+          # UI toggle only; API-side payments remain disabled unless separately approved/configured.
+          ORG_GRADLE_PROJECT_chaufrPaymentsEnabled: ${{ vars.CHAUFR_TEST_PAYMENTS_UI_ENABLED || 'false' }}
           ORG_GRADLE_PROJECT_chaufrApiBaseUrl: ${{ secrets.CHAUFR_API_BASE_URL }}
           ORG_GRADLE_PROJECT_firebaseApiKey: ${{ secrets.FIREBASE_API_KEY }}
           ORG_GRADLE_PROJECT_firebaseAppId: ${{ secrets.FIREBASE_APP_ID }}
