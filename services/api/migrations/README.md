@@ -24,6 +24,7 @@ The API applies pending SQL migrations in filename order at startup when `DATABA
 - `0027` — driver selfie evidence type for owner-side face comparison.
 - `0028` — database-enforced limit of one active trip per driver.
 - `0029` — idempotently confirms the vehicle-document expiry-date column used by compliance checks.
+- `0030` — enables Row Level Security on every table in the exposed `public` schema. It intentionally creates no direct client policies because mobile apps must access data only through the authenticated Chaufr API.
 
 ### Migration 0028 deployment check
 
@@ -48,6 +49,8 @@ Resolve any returned trips through an authorised operational review; do not auto
 - Reward-ticket redemption is supported for immediate eligible rides. Future scheduled bookings use the standard fare until reward reservation/cancellation handling is added.
 - Safety and notification heuristics require production configuration and real-world testing. SOS is not an emergency-response service.
 - Never store real credentials, bank account numbers, or identity documents in Git.
+- Never expose the PostgreSQL connection string or a Supabase secret/service-role key in either mobile app. The apps call the Chaufr API over HTTPS.
+- Keep the Data API inaccessible to client roles unless a reviewed use case and ownership-specific RLS policies are deliberately added. RLS is defense in depth; it does not replace API authorization.
 
-
-- `0026_manual_driver_approval.sql` — expands the owner-reviewed driver document checklist and adds document expiry dates.
+## Migration 0028 deployment check
+See the query above before applying migration 0028 to any existing environment.
