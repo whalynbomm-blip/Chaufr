@@ -27,6 +27,8 @@ services:
         generateValue: true
       - key: DOCUMENT_ENCRYPTION_KEY
         generateValue: true
+      - key: PAYOUT_DATA_ENCRYPTION_KEY
+        generateValue: true
       - key: FARE_QUOTE_SIGNING_SECRET
         generateValue: true
       - key: OSRM_BASE_URL
