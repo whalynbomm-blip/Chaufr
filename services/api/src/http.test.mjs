@@ -21,8 +21,19 @@ test("health endpoint reports service status", async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/health`);
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).status, "ok");
+    assert.equal((await response.json()).status, "degraded");
   });
+});
+
+test("health endpoint reports database-connected status when configured", async () => {
+  const database = { query: async () => ({ rows: [], rowCount: 1 }) };
+  await withServer(async (base) => {
+    const response = await fetch(`${base}/health`);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.status, "ok");
+    assert.equal(body.dependencies.database, "connected");
+  }, { database });
 });
 
 test("fare quote ignores client attempts to override fuel assumptions", async () => {
