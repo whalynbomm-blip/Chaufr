@@ -17,6 +17,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.mutableStateOf
@@ -169,6 +170,7 @@ private fun OpenMapLibreTripView(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var mapView by remember { mutableStateOf<MapView?>(null) }
+    var liveMap by remember { mutableStateOf<MapLibreMap?>(null) }
     AndroidView(
         modifier = Modifier.fillMaxWidth().height(250.dp),
         factory = { ctx ->
@@ -179,18 +181,23 @@ private fun OpenMapLibreTripView(
                 view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 view.getMapAsync { map ->
                     map.setStyle("https://tiles.openfreemap.org/styles/liberty") {
-                        val target = movingPoint ?: pickup ?: destination ?: LatLng(-33.9249, 18.4241)
-                        map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder().target(target).zoom(13.0).build()
-                        pickup?.let { map.addMarker(MarkerOptions().position(it).title("Pickup")) }
-                        destination?.let { map.addMarker(MarkerOptions().position(it).title("Destination")) }
-                        movingPoint?.let { map.addMarker(MarkerOptions().position(it).title("Live location")) }
-                        if (routePoints.size > 1) map.addPolyline(PolylineOptions().addAll(routePoints).color(0xFF2878F0.toInt()).width(5f))
+                        liveMap = map
                     }
                 }
             }
         },
         update = { }
     )
+    LaunchedEffect(liveMap, pickup, destination, movingPoint, routePoints) {
+        val map = liveMap ?: return@LaunchedEffect
+        map.clear()
+        pickup?.let { map.addMarker(MarkerOptions().position(it).title("Pickup")) }
+        destination?.let { map.addMarker(MarkerOptions().position(it).title("Destination")) }
+        movingPoint?.let { map.addMarker(MarkerOptions().position(it).title("Latest driver GPS location")) }
+        if (routePoints.size > 1) map.addPolyline(PolylineOptions().addAll(routePoints).color(0xFF2878F0.toInt()).width(5f))
+        val target = movingPoint ?: pickup ?: destination ?: routePoints.firstOrNull() ?: LatLng(-33.9249, 18.4241)
+        map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder().target(target).zoom(13.0).build()
+    }
     DisposableEffect(lifecycleOwner, mapView) {
         val view = mapView
         val observer = LifecycleEventObserver { _, event ->
