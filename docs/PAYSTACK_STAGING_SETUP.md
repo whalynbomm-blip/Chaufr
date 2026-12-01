@@ -8,9 +8,17 @@ This repository contains a Paystack checkout integration. Payments are disabled 
 - `PAYSTACK_SECRET_KEY`: test secret from Paystack dashboard; enter only in Render's secret environment-variable UI.
 - `CHAUFR_PAYMENTS_ENABLED=false` initially; enable only after staging setup and validation.
 - `PAYSTACK_CALLBACK_URL`: optional HTTPS callback route/page for the hosted checkout return.
-- `PAYSTACK_WEBHOOK_SECRET`: only if using the timestamped webhook-signature scheme supported by this service.
+- `PAYSTACK_WEBHOOK_SECRET`: the test-mode webhook signing secret from Paystack's dashboard (starts with `whsec_`). Keep the legacy secret-key signature verification enabled during transition; the service supports both header formats.
 
 Never store secret keys in GitHub files, Actions variables, APK configuration, issue comments, or ChatGPT. Public key is not a substitute for server secret. Do not use live keys during staging.
+
+## Paystack dashboard setup
+
+After the staging API has a public HTTPS URL, set the webhook URL in Paystack Test Mode to:
+
+`https://<render-service-host>/v1/webhooks/paystack`
+
+Generate the **Test Mode Webhook Signing Secret** in Paystack Dashboard → Developers/API Configuration → Webhook signing secrets. Save it as `PAYSTACK_WEBHOOK_SECRET` in Render's secret environment settings. Do not paste it in GitHub or chat. The API supports the timestamped `Paystack-Signature` and legacy `X-Paystack-Signature` header while transition is in progress. Keep the API secret key on the server for transaction initialization and verification.
 
 ## Flow
 
