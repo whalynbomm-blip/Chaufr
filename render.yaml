@@ -6,8 +6,9 @@ services:
     runtime: docker
     plan: free
     region: frankfurt
-    dockerfilePath: ./services/api/Dockerfile
-    dockerContext: ./services/api
+    rootDir: ./services/api
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /health
     autoDeploy: true
     envVars:
