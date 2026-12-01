@@ -91,6 +91,20 @@ test("Paystack enabled requires a secret key and valid mode", () => {
   assert.throws(() => validateProductionEnvironment({
     ...valid,
     PAYSTACK_SECRET_KEY: "sk_test_abcdefgh",
+    PAYSTACK_WEBHOOK_SECRET: "whsec_test_abcdefgh",
+    PAYOUT_DATA_ENCRYPTION_KEY: key,
+    CHAUFR_PAYMENTS_ENABLED: "true",
+  }), /PAYOUT_DATA_ENCRYPTION_KEY is required/);
+  assert.throws(() => validateProductionEnvironment({
+    ...valid,
+    PAYSTACK_SECRET_KEY: "sk_test_abcdefgh",
+    PAYSTACK_WEBHOOK_SECRET: "whsec_test_abcdefgh",
+    PAYOUT_DATA_ENCRYPTION_KEY: "invalid",
+    CHAUFR_PAYMENTS_ENABLED: "true",
+  }), /PAYOUT_DATA_ENCRYPTION_KEY must be a base64-encoded 32-byte key/);
+  assert.throws(() => validateProductionEnvironment({
+    ...valid,
+    PAYSTACK_SECRET_KEY: "sk_test_abcdefgh",
     PAYSTACK_WEBHOOK_SECRET: "wrong-format",
     CHAUFR_PAYMENTS_ENABLED: "true",
   }), /must be a Paystack webhook signing secret/);
@@ -114,6 +128,7 @@ test("Live Paystack mode requires explicit owner launch approval", () => {
     PAYSTACK_MODE: "live",
     PAYSTACK_SECRET_KEY: "sk_live_abcdefgh",
     PAYSTACK_WEBHOOK_SECRET: "whsec_test_abcdefgh",
+    PAYOUT_DATA_ENCRYPTION_KEY: key,
     CHAUFR_PAYMENTS_ENABLED: "true",
   }), /explicit owner launch approval/);
   assert.doesNotThrow(() => validateProductionEnvironment({
@@ -121,6 +136,7 @@ test("Live Paystack mode requires explicit owner launch approval", () => {
     PAYSTACK_MODE: "live",
     PAYSTACK_SECRET_KEY: "sk_live_abcdefgh",
     PAYSTACK_WEBHOOK_SECRET: "whsec_test_abcdefgh",
+    PAYOUT_DATA_ENCRYPTION_KEY: key,
     CHAUFR_PAYMENTS_ENABLED: "true",
     CHAUFR_LIVE_PAYMENTS_APPROVED: "true",
   }));
