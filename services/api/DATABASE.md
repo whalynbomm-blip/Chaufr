@@ -5,6 +5,10 @@ The PostgreSQL schema is defined in `migrations/0001_initial_schema.sql` and mai
 ## Important implementation rules
 
 - Apply schema changes through versioned migrations; never edit a migration already applied to a shared environment.
+- Migration `0030_enable_rls_public_tables.sql` enables Row Level Security on every table in the exposed `public` schema. No broad client policies are created.
+- Chaufr mobile clients must call the authenticated Chaufr API over HTTPS. They must not connect directly to application tables through the Supabase Data API.
+- Keep `DATABASE_URL`, Supabase secret/service-role keys and all encryption keys exclusively in the server-side secret manager. Never bundle them in Android builds or expose them to the browser.
+- The API's PostgreSQL role is privileged and bypasses RLS; its connection string must remain server-side and tightly restricted. RLS is defense in depth against direct client-role access, not a replacement for API authentication and per-record authorization.
 - Passwords are hashed using scrypt; bearer tokens are random and only their SHA-256 hashes are stored.
 - Encrypt driver vehicle/licence identifiers and verification documents before writing them to the database.
 - Enforce user role and record ownership in API service methods and routes.
@@ -25,4 +29,4 @@ The driver presence table stores online state and last location. The API checks 
 
 ## Staging and production boundaries
 
-This database and migration set have not been deployed or acceptance-tested on a live staging database. Before production, provision managed PostgreSQL, TLS, backup/restore, access controls, encryption-key management, data retention/deletion, POPIA review and operational monitoring. Use synthetic data in free-tier staging only.
+The staging schema has been applied to the owner's Supabase project and RLS has been enabled and verified. The API has not yet been deployed and end-to-end acceptance-tested against this database. Before production, provision managed PostgreSQL, TLS, backup/restore, access controls, encryption-key management, data retention/deletion, POPIA review and operational monitoring. Use synthetic data in free-tier staging only.
