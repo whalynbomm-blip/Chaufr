@@ -34,6 +34,8 @@ import org.json.JSONArray
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.annotations.MarkerOptions
@@ -166,6 +168,14 @@ fun OpenStreetMapRoutePicker(
                 driverLocation?.let { liveMap.addMarker(MarkerOptions().position(it.toMapLibre()).title("Your driver")) }
                 val points = encodedRoute?.let(::decodePolyline).orEmpty()
                 if (points.size > 1) liveMap.addPolyline(PolylineOptions().addAll(points.map { it.toMapLibre() }).color(0xFF2878F0.toInt()).width(5f))
+                val visiblePoints = listOfNotNull(pickup, destination, driverLocation).map { it.toMapLibre() } + points.map { it.toMapLibre() }
+                when {
+                    visiblePoints.size >= 2 -> {
+                        val bounds = LatLngBounds.Builder().apply { visiblePoints.forEach { include(it) } }.build()
+                        liveMap.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 36))
+                    }
+                    visiblePoints.size == 1 -> liveMap.animateCamera(CameraUpdateFactory.newLatLngZoom(visiblePoints.first(), 14.0))
+                }
             }
             OutlinedTextField(
                 value = searchText,
@@ -236,29 +246,30 @@ private fun decodePolyline(encoded: String): List<ChaufrLatLng> {
     var index = 0
     var latitude = 0
     var longitude = 0
-    while (index < encoded.length) {
+    fun readComponent(): Int? {
         var result = 0
         var shift = 0
-        var byte: Int
-        do {
-            if (index >= encoded.length) return points
-            byte = encoded[index++].code - 63
+        while (true) {
+            if (index >= encoded.length || shift > 30) return null
+            val byte = encoded[index++].code - 63
+            if (byte !in 0..63) return null
             result = result or ((byte and 0x1f) shl shift)
+            if (byte < 0x20) break
             shift += 5
-        } while (byte >= 0x20)
-        latitude += if ((result and 1) != 0) (result shr 1).inv() else result shr 1
-        result = 0
-        shift = 0
-        do {
-            if (index >= encoded.length) return points
-            byte = encoded[index++].code - 63
-            result = result or ((byte and 0x1f) shl shift)
-            shift += 5
-        } while (byte >= 0x20)
-        longitude += if ((result and 1) != 0) (result shr 1).inv() else result shr 1
-        points.add(ChaufrLatLng(latitude / 100000.0, longitude / 100000.0))
+        }
+        return if ((result and 1) != 0) (result shr 1).inv() else result shr 1
     }
-    return points
+    while (index < encoded.length && points.size < 10000) {
+        val latitudeDelta = readComponent() ?: return emptyList()
+        val longitudeDelta = readComponent() ?: return emptyList()
+        latitude += latitudeDelta
+        longitude += longitudeDelta
+        val lat = latitude / 1e5
+        val lon = longitude / 1e5
+        if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return emptyList()
+        points.add(ChaufrLatLng(lat, lon))
+    }
+    return if (index == encoded.length) points else emptyList()
 }
 
 
