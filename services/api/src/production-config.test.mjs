@@ -105,6 +105,7 @@ test("Paystack enabled requires a secret key and valid mode", () => {
     ...valid,
     PAYSTACK_SECRET_KEY: "sk_test_abcdefgh",
     PAYSTACK_WEBHOOK_SECRET: "wrong-format",
+    PAYOUT_DATA_ENCRYPTION_KEY: key,
     CHAUFR_PAYMENTS_ENABLED: "true",
   }), /must be a Paystack webhook signing secret/);
   assert.throws(() => validateProductionEnvironment({
