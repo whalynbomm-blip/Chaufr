@@ -1204,7 +1204,7 @@ private fun PassengerHome() {
                                 Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                                     Column(Modifier.padding(16.dp)) {
                                         Text("WALLET & PAYMENTS", color = ChaufrBlue, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                        Text(if (BuildConfig.PAYMENTS_ENABLED) "Secure card checkout is available in staging when enabled. Wallet balances and driver payouts are not yet available." else "Card payments and wallet controls will appear after the final payment-provider integration.", color = ChaufrMuted, fontSize = 11.sp)
+                                        Text(if (BuildConfig.PAYMENTS_ENABLED) "Card checkout is enabled for this staging build. Wallet balances and payouts are not available." else "Card checkout is disabled in this build. Wallet balances and payouts are not available yet.", color = ChaufrMuted, fontSize = 11.sp)
                                     }
                                 }
                             }
