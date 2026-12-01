@@ -1,30 +1,28 @@
-# Database schema
+# Chaufr database schema and operations
 
-The initial PostgreSQL schema is in `migrations/0001_initial_schema.sql`.
-
-It defines shared identities and roles, driver profiles, vehicles, versioned fare rules, trips, trip lifecycle events and administrative audit events.
+The PostgreSQL schema is defined in `migrations/0001_initial_schema.sql` and maintained by numbered SQL migrations. When `DATABASE_URL` is set, API startup connects to PostgreSQL, acquires a migration advisory lock, applies any unapplied migrations in numeric filename order, and records them in `schema_migrations`.
 
 ## Important implementation rules
-- Apply schema changes through versioned migrations; do not edit a migration after it has been applied in a shared environment.
-- Store only password hashes produced by a modern password-hashing algorithm in `password_hash`.
-- Encrypt identity and vehicle registration data before writing encrypted byte values.
-- Enforce user role and record ownership in the API on every request.
-- Do not expose raw identity data, password hashes or private audit details to client apps.
-- A trip must retain the fare rule and quote inputs used when its fixed price was calculated.
-- Use transactions for trip state changes and append a trip event for each accepted transition.
 
-This schema is a foundation, not yet a deployed database. Production migration, backup, encryption-key management, retention and access policies still need to be configured.
+- Apply schema changes through versioned migrations; never edit a migration already applied to a shared environment.
+- Passwords are hashed using scrypt; bearer tokens are random and only their SHA-256 hashes are stored.
+- Encrypt driver vehicle/licence identifiers and verification documents before writing them to the database.
+- Enforce user role and record ownership in API service methods and routes.
+- Do not expose raw identity data, password hashes, bank-account ciphertext or private audit details to client apps.
+- Trips retain a fare snapshot and signed route quote used for the fixed fare.
+- Trip state changes and driver acceptance use transaction/locking safeguards; accepted transitions are recorded.
+- Payment-provider webhook processing is idempotent and payment state is changed only after server-side provider verification.
+
+## Authentication and owner provisioning
+
+Public registration supports passenger and driver roles only. Login, sessions, logout and revocation are connected to the API. Owner/operations roles cannot be publicly registered.
+
+The first owner account can be created through the one-time guarded bootstrap script. See `services/api/OWNER_BOOTSTRAP.md`. It requires explicit environment enablement and refuses to create a second owner. Owner email/phone verification, MFA, password recovery and a secure recovery procedure remain production requirements.
 
 ## Driver availability and dispatch
 
-The follow-on migration `migrations/0002_driver_dispatch.sql` adds:
-- `driver_presence`: online/offline state, optional coordinates, accuracy and last-seen time.
-- `trip_offers`: per-driver offers with pending/accepted/declined/expired/withdrawn states and expiry timestamps.
+The driver presence table stores online state and last location. The API checks daily activation, manual driver approval, approved vehicle, required documents and location before allowing a driver online. Dispatch offers are sequential with expiry and redispatch on decline/timeout. These flows require staging and physical-device testing.
 
-## Authentication sessions
+## Staging and production boundaries
 
-The migration `migrations/0003_auth_sessions.sql` adds revocable, expiring sessions. The API must store only the SHA-256 hash of each opaque bearer token, never the raw token. Revoke sessions on logout, password reset, account suspension or suspected compromise. Expired and revoked sessions must be rejected on every authenticated request.
-
-The built-in crypto helpers in `src/auth-crypto.mjs` use scrypt password hashes, constant-time password comparison and random 256-bit opaque access tokens. They are tested independently, but **registration, login, session persistence, token middleware and database integration are not yet connected to HTTP endpoints**.
-
-Apply migrations in numeric order. The API does not yet read or write these tables; they are not live driver availability, authentication or dispatch functionality. Transaction-safe trip acceptance and role-based access checks are required before enabling real trips.
+This database and migration set have not been deployed or acceptance-tested on a live staging database. Before production, provision managed PostgreSQL, TLS, backup/restore, access controls, encryption-key management, data retention/deletion, POPIA review and operational monitoring. Use synthetic data in free-tier staging only.
