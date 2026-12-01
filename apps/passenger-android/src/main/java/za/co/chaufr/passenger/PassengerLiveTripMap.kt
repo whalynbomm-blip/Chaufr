@@ -49,7 +49,11 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
     val destination = route.optJSONObject("destination")?.let { LatLng(it.optDouble("latitude"), it.optDouble("longitude")) }
     val driver = snapshot.optJSONObject("driver")
     val location = driver?.optJSONObject("location")
-    val driverPoint = location?.let { LatLng(it.optDouble("latitude"), it.optDouble("longitude")) }
+    val driverPoint = location?.let {
+        val latitude = it.optDouble("latitude", Double.NaN)
+        val longitude = it.optDouble("longitude", Double.NaN)
+        if (latitude.isFinite() && latitude in -90.0..90.0 && longitude.isFinite() && longitude in -180.0..180.0) LatLng(latitude, longitude) else null
+    }
     val encoded = route.optString("encodedPolyline")
     val points = remember(encoded) { decodeTripPolyline(encoded) }
     val status = snapshot.optString("status")
@@ -62,7 +66,7 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
     val gpsRouteProgress = if (status == "in_progress" && driverPoint != null) calculateRouteProgress(points, driverPoint) else null
     val gpsRemainingKm = gpsRouteProgress?.second
     val gpsProgress = gpsRouteProgress?.first
-    val progress = if (status == "completed") 1f else gpsProgress ?: if (status == "in_progress" && duration > 0) (elapsed / duration).toFloat().coerceIn(0f, 0.95f) else 0f
+    val progress = if (status == "completed") 1f else gpsProgress ?: 0f
     val gpsEtaMinutes = if (gpsRemainingKm != null && snapshot.optDouble("distanceKm", 0.0) > 0 && duration > 0) {
         (gpsRemainingKm / (snapshot.optDouble("distanceKm") / duration)).toInt().coerceAtLeast(0)
     } else remaining.toInt()
@@ -85,7 +89,7 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
                     if (liveTrafficEta >= 0) "Live road-route estimate: ~${liveTrafficEta} min" +
                         if (liveTrafficDistance >= 0) " · ${String.format("%.1f", liveTrafficDistance)} km remaining" else ""
                     else if (gpsRemainingKm != null) "GPS route remaining: ${String.format("%.1f", gpsRemainingKm)} km · ETA ~${gpsEtaMinutes} min"
-                    else "Route estimate: ~${remaining.toInt()} min remaining"
+                    else "Live GPS route estimate unavailable. Planned route: ${duration.toInt()} min"
                 } else "Route estimate: ${duration.toInt()} min",
                 color = Color(0xFF14243A), fontWeight = FontWeight.SemiBold
             )
@@ -102,7 +106,7 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
                 },
                 color = if (ageSeconds != null && ageSeconds <= 30) Color(0xFF16865B) else Color(0xFFB45309)
             )
-            Text("ETA and progress use the route duration supplied by Chaufr and elapsed time. Live traffic and GPS-distance calculations are shown only when the relevant data is available.", color = Color(0xFF64748B))
+            Text("Progress uses the driver's GPS position matched to the supplied road route. If fresh GPS or route geometry is unavailable, progress and live ETA are not estimated.", color = Color(0xFF64748B))
         }
     }
 }
@@ -110,20 +114,32 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
 private fun decodeTripPolyline(encoded: String): List<LatLng> {
     val points = mutableListOf<LatLng>()
     var index = 0
-    var lat = 0
-    var lng = 0
-    while (index < encoded.length) {
+    var latitude = 0
+    var longitude = 0
+    fun readComponent(): Int? {
         var result = 0
         var shift = 0
-        var b: Int
-        do { b = encoded[index++].code - 63; result = result or ((b and 0x1f) shl shift); shift += 5 } while (b >= 0x20 && index < encoded.length)
-        lat += if ((result and 1) != 0) (result shr 1).inv() else result shr 1
-        result = 0; shift = 0
-        do { b = encoded[index++].code - 63; result = result or ((b and 0x1f) shl shift); shift += 5 } while (b >= 0x20 && index < encoded.length)
-        lng += if ((result and 1) != 0) (result shr 1).inv() else result shr 1
-        points.add(LatLng(lat / 1e5, lng / 1e5))
+        while (true) {
+            if (index >= encoded.length || shift > 30) return null
+            val byte = encoded[index++].code - 63
+            if (byte !in 0..63) return null
+            result = result or ((byte and 0x1f) shl shift)
+            if (byte < 0x20) break
+            shift += 5
+        }
+        return if ((result and 1) != 0) (result shr 1).inv() else result shr 1
     }
-    return points
+    while (index < encoded.length && points.size < 10000) {
+        val latitudeDelta = readComponent() ?: return emptyList()
+        val longitudeDelta = readComponent() ?: return emptyList()
+        latitude += latitudeDelta
+        longitude += longitudeDelta
+        val lat = latitude / 1e5
+        val lon = longitude / 1e5
+        if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return emptyList()
+        points.add(LatLng(lat, lon))
+    }
+    return if (index == encoded.length) points else emptyList()
 }
 
 
