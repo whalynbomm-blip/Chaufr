@@ -45,6 +45,7 @@ Set secrets and fare configuration only in the hosting provider's private enviro
 | `OSRM_BASE_URL` | OpenStreetMap OSRM routing endpoint; public demo endpoint is development-only |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Optional until push is enabled; full Firebase service-account JSON used by the API to send FCM notifications |
 | `DOCUMENT_ENCRYPTION_KEY` | Separate base64 32-byte key for encrypted identity and vehicle documents |
+| `PAYOUT_DATA_ENCRYPTION_KEY` | Separate base64 32-byte key for encrypted driver payout account numbers; required when payments are enabled |
 | `FARE_RULE_VERSION` | Identifier for the active fare rules |
 | `FARE_CURRENCY` | Currency code; use `ZAR` for South Africa |
 | `FARE_BASE`, `FARE_PER_KM`, `FARE_PER_MINUTE` | Fare calculation inputs |
