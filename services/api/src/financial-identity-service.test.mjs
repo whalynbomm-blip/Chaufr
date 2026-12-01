@@ -117,7 +117,7 @@ test("duplicate successful Paystack charge event is claimed once before ledger p
         status: true,
         data: {
           status: "success", currency: "ZAR", amount: 3000,
-          reference: "chf_duplicate_test", metadata: { chaufrIntentId: intentId },
+          reference: "chf_duplicate_test", metadata: { chaufrIntentId: intentId, purpose: "driver_activation", userId: "22222222-2222-4222-8222-222222222222", tripId: null },
         },
       }),
     }),
