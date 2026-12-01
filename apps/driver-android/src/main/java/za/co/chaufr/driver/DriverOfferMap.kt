@@ -36,6 +36,8 @@ import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.annotations.PolylineOptions
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 
@@ -99,11 +101,15 @@ fun DriverOfferMap(offer: JSONObject) {
                                 .width(5f)
                         )
                     }
-                    val target = pickup?.point ?: destination?.point ?: routePoints.firstOrNull()
-                    target?.let {
-                        liveMap.cameraPosition = CameraPosition.Builder()
-                            .target(it)
-                            .zoom(12.5)
+                    val visiblePoints = listOfNotNull(pickup?.point, destination?.point) + routePoints
+                    when {
+                        visiblePoints.size >= 2 -> {
+                            val bounds = LatLngBounds.Builder().apply { visiblePoints.forEach { include(it) } }.build()
+                            liveMap.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 32))
+                        }
+                        visiblePoints.size == 1 -> liveMap.cameraPosition = CameraPosition.Builder()
+                            .target(visiblePoints.first())
+                            .zoom(14.0)
                             .build()
                     }
                 }
