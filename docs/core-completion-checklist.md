@@ -11,7 +11,7 @@ Payment gateway setup and activation are deliberately reserved for the final sta
 - [x] View and cancel future one-off rides and recurring rules.
 - [x] Trusted-contact add/list/remove management.
 - [x] Completed-trip rating selection and support ticket creation.
-- [ ] Connect a deployed API and Google Maps key; validate on physical Android devices.
+- [ ] Connect the deployed HTTPS API; validate MapLibre/OpenStreetMap tiles, pickup/destination selection, OSRM route geometry and GPS updates on physical Android devices.
 
 ## 2. Driver app
 - [x] Online/offline presence flow and foreground location service.
@@ -65,7 +65,7 @@ Payment gateway setup and activation are deliberately reserved for the final sta
 - [x] Bounded process-local rate-limit storage prevents unbounded key growth.
 - [x] Initial backend authentication/security review recorded.
 - [ ] Shared/distributed rate limiting, production monitoring and stronger operational abuse controls.
-- [ ] Deploy API and managed PostgreSQL; apply migrations through 0027.
+- [ ] Deploy API and managed PostgreSQL; apply migrations through 0030.
 - [ ] Validate migration rollback/restore strategy and backup restoration in staging.
 
 ## 8. Notifications
@@ -75,7 +75,7 @@ Payment gateway setup and activation are deliberately reserved for the final sta
 - [ ] Configure Twilio (optional) and verify SMS to non-Chaufr contacts; keep absent provider paths clearly reported as unavailable.
 
 ## 9. Testing
-- [x] API/fare test workflow passes at latest verified commit 9786e791a0becccf21b818c81653dd4110e72d2a.
+- [x] API/fare test workflow passes at last recorded baseline commit 9786e791a0becccf21b818c81653dd4110e72d2a (rerun required after current map changes).
 - [x] Passenger and driver Android debug builds passed at baseline af5c851; app source unchanged since.
 - [ ] Run latest CI checks on commit 9786e791 after the migration-test formatting fix.
 - [ ] End-to-end passenger-to-driver testing with deployed API and PostgreSQL.
@@ -84,7 +84,7 @@ Payment gateway setup and activation are deliberately reserved for the final sta
 
 ## 10. Release preparation
 - [x] Fresh debug APKs generated for UI review.
-- [ ] Deploy staging API, database, Google Routes and Firebase.
+- [ ] Deploy staging API and database; configure OpenStreetMap routing and Firebase.
 - [ ] Configure protected Android signing key and produce signed release APKs/AABs.
 - [ ] Final privacy/legal/security review and launch approval.
 - [ ] Confirm owner recovery procedure and incident contacts.
