@@ -113,12 +113,14 @@ test("Live Paystack mode requires explicit owner launch approval", () => {
     ...valid,
     PAYSTACK_MODE: "live",
     PAYSTACK_SECRET_KEY: "sk_live_abcdefgh",
+    PAYSTACK_WEBHOOK_SECRET: "whsec_test_abcdefgh",
     CHAUFR_PAYMENTS_ENABLED: "true",
   }), /explicit owner launch approval/);
   assert.doesNotThrow(() => validateProductionEnvironment({
     ...valid,
     PAYSTACK_MODE: "live",
     PAYSTACK_SECRET_KEY: "sk_live_abcdefgh",
+    PAYSTACK_WEBHOOK_SECRET: "whsec_test_abcdefgh",
     CHAUFR_PAYMENTS_ENABLED: "true",
     CHAUFR_LIVE_PAYMENTS_APPROVED: "true",
   }));
