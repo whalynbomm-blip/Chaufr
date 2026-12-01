@@ -18,6 +18,7 @@ Status: staging work in progress. This checklist is not a production approval.
 - Test checkout, webhook ping, successful/failed payment, duplicate webhook, refund workflow and driver activation with test credentials.
 - Configure Firebase push and SMS provider for staging, then test verification and notifications.
 - Verify account verification/ownership flow (email/phone verification is not yet confirmed as complete).
+- Bootstrap first owner account through the one-time guarded script; follow `services/api/OWNER_BOOTSTRAP.md`.
 - Confirm driver document review, owner access provisioning and secure document storage.
 
 ## Must complete before production
