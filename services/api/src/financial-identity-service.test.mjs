@@ -128,6 +128,29 @@ test("duplicate successful Paystack charge event is claimed once before ledger p
   assert.equal(clientCalls.some((call) => call.sql.includes("UPDATE payment_intents SET status='paid'")), false);
 });
 
+test("Paystack success event rejects metadata mismatched to stored intent owner", async () => {
+  const intentId = "11111111-1111-4111-8111-111111111111";
+  const raw = Buffer.from(JSON.stringify({ event: "charge.success", data: { id: 987655, reference: "chf_owner_mismatch" } }));
+  const signature = createHmac("sha512", "test_secret").update(raw).digest("hex");
+  let connectCalled = false;
+  const pool = {
+    query: async () => ({ rows: [{
+      id: intentId, amount_minor: 3000, user_id: "22222222-2222-4222-8222-222222222222",
+      purpose: "driver_activation", trip_id: null, activation_id: "33333333-3333-4333-8333-333333333333",
+      status: "pending", provider_reference: "chf_owner_mismatch",
+    }], rowCount: 1 }),
+    connect: async () => { connectCalled = true; throw new Error("Should reject before opening transaction"); },
+  };
+  const service = createPaystackService(pool, { enabled: true, secretKey: "test_secret",
+    fetchImpl: async () => ({ ok: true, json: async () => ({ status: true, data: {
+      status: "success", currency: "ZAR", amount: 3000, reference: "chf_owner_mismatch",
+      metadata: { chaufrIntentId: intentId, purpose: "driver_activation", userId: "99999999-9999-4999-8999-999999999999", tripId: null },
+    } }) }),
+  });
+  await assert.rejects(() => service.handleWebhook(raw, signature), (error) => error.status === 409);
+  assert.equal(connectCalled, false);
+});
+
 test("driver verification documents cannot be uploaded by a passenger", async () => {
   const service = createDriverVerificationService({ query: async () => { throw new Error("Database must not be touched"); } }, {
     encryptionKey: Buffer.alloc(32, 1).toString("base64"),
