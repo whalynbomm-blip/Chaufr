@@ -21,7 +21,7 @@ Authenticated users call `POST /v1/payments/checkout`:
 
 The API derives the amount from the stored trip fare or the R30 daily activation record. It never trusts a client-supplied amount. It creates a Paystack hosted checkout and returns `checkoutUrl`; the Android client must open this URL in a Custom Tab/browser. Payment is only fulfilled after Paystack's signed webhook is received and the transaction is verified server-to-server.
 
-Set the Paystack dashboard webhook URL to `https://<API_HOST>/v1/webhooks/paystack`. The webhook validates the HMAC-SHA512 signature over the exact raw request body (using the API secret for the South African `x-paystack-signature` flow, or the dedicated secret for timestamped signatures), verifies the transaction reference, amount and ZAR currency, and processes duplicate events idempotently.
+Set the Paystack dashboard webhook URL to `https://<API_HOST>/v1/webhooks/paystack`. The webhook validates the HMAC-SHA512 signature over the exact raw request body. It supports the current `Paystack-Signature` timestamped header using the dedicated `whsec_` signing secret and the legacy `X-Paystack-Signature` using the API secret while Paystack still sends it. The verified transaction must match the stored reference, amount, currency, payment-intent purpose, user and trip/activation metadata; duplicate events are idempotent. The server independently verifies each successful transaction with Paystack before changing payment records.
 
 ## Refunds
 
