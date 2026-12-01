@@ -20,7 +20,7 @@ const firebase = JSON.stringify({
 test("production configuration accepts the secure core without optional messaging vendors", () => {
   const result = validateProductionEnvironment(valid);
   assert.equal(result.production, true);
-  assert.deepEqual(result.optional, { firebasePush: false, twilioSms: false });
+  assert.deepEqual(result.optional, { firebasePush: false, twilioSms: false, paystack: false, paystackMode: null });
 });
 
 test("production configuration accepts configured Firebase and Twilio integrations", () => {
@@ -32,7 +32,7 @@ test("production configuration accepts configured Firebase and Twilio integratio
     TWILIO_FROM_NUMBER: "+27110000000",
     SMS_VERIFICATION_SECRET: "a-random-secret-with-at-least-32-bytes",
   });
-  assert.deepEqual(result.optional, { firebasePush: true, twilioSms: true });
+  assert.deepEqual(result.optional, { firebasePush: true, twilioSms: true, paystack: false, paystackMode: null });
 });
 
 test("development and test environments do not require production secrets", () => {
