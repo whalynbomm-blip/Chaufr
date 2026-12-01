@@ -66,3 +66,49 @@ test("production startup rejects a non-E.164 Twilio sender number", () => {
     SMS_VERIFICATION_SECRET: "a-random-secret-with-at-least-32-bytes",
   }), /E.164/);
 });
+
+test("Paystack test mode can be configured without enabling live payments", () => {
+  const result = validateProductionEnvironment({
+    ...valid,
+    PAYSTACK_MODE: "test",
+    PAYSTACK_SECRET_KEY: "sk_test_abcdefgh",
+    CHAUFR_PAYMENTS_ENABLED: "false",
+  });
+  assert.equal(result.optional.paystack, false);
+  assert.equal(result.optional.paystackMode, "test");
+});
+
+test("Paystack enabled requires a secret key and valid mode", () => {
+  assert.throws(() => validateProductionEnvironment({
+    ...valid,
+    CHAUFR_PAYMENTS_ENABLED: "true",
+  }), /PAYSTACK_SECRET_KEY is required/);
+  assert.throws(() => validateProductionEnvironment({
+    ...valid,
+    PAYSTACK_MODE: "sandbox",
+  }), /PAYSTACK_MODE must be test or live/);
+});
+
+test("Paystack secret key mode must match configured mode", () => {
+  assert.throws(() => validateProductionEnvironment({
+    ...valid,
+    PAYSTACK_MODE: "live",
+    PAYSTACK_SECRET_KEY: "sk_test_abcdefgh",
+  }), /does not match PAYSTACK_MODE/);
+});
+
+test("Live Paystack mode requires explicit owner launch approval", () => {
+  assert.throws(() => validateProductionEnvironment({
+    ...valid,
+    PAYSTACK_MODE: "live",
+    PAYSTACK_SECRET_KEY: "sk_live_abcdefgh",
+    CHAUFR_PAYMENTS_ENABLED: "true",
+  }), /explicit owner launch approval/);
+  assert.doesNotThrow(() => validateProductionEnvironment({
+    ...valid,
+    PAYSTACK_MODE: "live",
+    PAYSTACK_SECRET_KEY: "sk_live_abcdefgh",
+    CHAUFR_PAYMENTS_ENABLED: "true",
+    CHAUFR_LIVE_PAYMENTS_APPROVED: "true",
+  }));
+});
