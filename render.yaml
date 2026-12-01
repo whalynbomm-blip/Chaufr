@@ -24,9 +24,9 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: VEHICLE_DATA_ENCRYPTION_KEY
-        generateValue: true
+        sync: false
       - key: DOCUMENT_ENCRYPTION_KEY
-        generateValue: true
+        sync: false
       - key: PAYOUT_DATA_ENCRYPTION_KEY
         generateValue: true
       - key: FARE_QUOTE_SIGNING_SECRET
