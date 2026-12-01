@@ -64,7 +64,9 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
     val started = snapshot.optString("startedAt")
     val elapsed = if (started.isBlank()) 0.0 else try { Duration.between(Instant.parse(started), Instant.now()).seconds.coerceAtLeast(0) / 60.0 } catch (_: Exception) { 0.0 }
     val remaining = (duration - elapsed).coerceAtLeast(0.0)
-    val gpsRouteProgress = if (status == "in_progress" && driverPoint != null) calculateRouteProgress(points, driverPoint) else null
+    val lastSeen = location?.optString("lastSeenAt").orEmpty()
+    val ageSeconds = if (lastSeen.isBlank()) null else try { Duration.between(Instant.parse(lastSeen), Instant.now()).seconds.coerceAtLeast(0) } catch (_: Exception) { null }
+    val gpsRouteProgress = if (status == "in_progress" && driverPoint != null && ageSeconds != null && ageSeconds <= 30) calculateRouteProgress(points, driverPoint) else null
     val gpsRemainingKm = gpsRouteProgress?.second
     val gpsProgress = gpsRouteProgress?.first
     val progress = if (status == "completed") 1f else gpsProgress ?: 0f
@@ -94,10 +96,6 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
                 } else "Route estimate: ${duration.toInt()} min",
                 color = Color(0xFF14243A), fontWeight = FontWeight.SemiBold
             )
-            val lastSeen = location?.optString("lastSeenAt").orEmpty()
-            val ageSeconds = if (lastSeen.isBlank()) null else try {
-                Duration.between(Instant.parse(lastSeen), Instant.now()).seconds.coerceAtLeast(0)
-            } catch (_: Exception) { null }
             val accuracy = location?.optDouble("accuracyMeters", Double.NaN)
             Text(
                 when {
