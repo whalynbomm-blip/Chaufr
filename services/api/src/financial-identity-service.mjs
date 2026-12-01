@@ -140,8 +140,16 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
         const intentId = verified.metadata?.chaufrIntentId;
         if (!uuid.test(intentId ?? "")) throw new AuthError("Payment intent metadata is invalid", 409);
         const intent = await pool.query("SELECT id,amount_minor,user_id,purpose,trip_id,activation_id,status,provider_reference FROM payment_intents WHERE id=$1", [intentId]);
-        if (!intent.rowCount || Number(intent.rows[0].amount_minor) !== Number(verified.amount) || intent.rows[0].provider_reference !== verified.reference) {
-          throw new AuthError("Verified payment does not match Chaufr intent", 409);
+        const savedIntent = intent.rows[0];
+        const metadataMatches =
+          verified.metadata?.purpose === savedIntent.purpose &&
+          String(verified.metadata?.userId ?? "") === String(savedIntent.user_id) &&
+          (savedIntent.purpose === "passenger_trip"
+            ? String(verified.metadata?.tripId ?? "") === String(savedIntent.trip_id)
+            : verified.metadata?.tripId == null);
+        if (!intent.rowCount || Number(savedIntent.amount_minor) !== Number(verified.amount) ||
+            savedIntent.provider_reference !== verified.reference || !metadataMatches) {
+          throw new AuthError("Verified payment does not match Chaufr intent ownership and purpose", 409);
         }
         const client = await pool.connect();
         try {
