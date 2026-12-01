@@ -45,8 +45,8 @@ For the initial Chaufr application workflow, two identity uploads are mandatory:
 ## Required production secrets
 
 - `PAYSTACK_SECRET_KEY`: Paystack secret API key (use test key in staging, live key only after merchant approval).
-- `PAYSTACK_WEBHOOK_SECRET`: optional dedicated signing secret if the Paystack account is configured to send timestamped `Paystack-Signature` headers. The South Africa webhook flow also supports the documented `x-paystack-signature` HMAC using `PAYSTACK_SECRET_KEY`.
-- `PAYOUT_DATA_ENCRYPTION_KEY`: base64-encoded 32-byte key for stored driver bank account numbers.
+- `PAYSTACK_WEBHOOK_SECRET`: required when payments are enabled; dedicated `whsec_` secret for timestamped `Paystack-Signature`. The legacy `X-Paystack-Signature` HMAC using `PAYSTACK_SECRET_KEY` is also supported during transition.
+- `PAYOUT_DATA_ENCRYPTION_KEY`: base64-encoded 32-byte key for stored driver bank account numbers; required when payments are enabled.
 - `DOCUMENT_ENCRYPTION_KEY`: base64-encoded 32-byte key for identity/vehicle document contents.
 - `PAYSTACK_CALLBACK_URL`: optional HTTPS return URL after hosted checkout.
 
