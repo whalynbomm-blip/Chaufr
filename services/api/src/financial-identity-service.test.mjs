@@ -40,6 +40,23 @@ test("disabled payment operations fail before creating intents, refunds or payou
   assert.equal(databaseTouched, false);
 });
 
+test("Paystack enable flag is normalized consistently for uppercase true values", async () => {
+  const previous = process.env.CHAUFR_PAYMENTS_ENABLED;
+  process.env.CHAUFR_PAYMENTS_ENABLED = "TRUE";
+  try {
+    const service = createPaystackService({ query: async () => { throw new Error("Database should not be called"); } }, {
+      secretKey: "test_secret",
+    });
+    await assert.rejects(
+      () => service.createCheckout({ id: "test-user", role: "owner" }, { purpose: "driver_activation" }),
+      (error) => error.status === 403 && /Passenger or driver account required/.test(error.message),
+    );
+  } finally {
+    if (previous === undefined) delete process.env.CHAUFR_PAYMENTS_ENABLED;
+    else process.env.CHAUFR_PAYMENTS_ENABLED = previous;
+  }
+});
+
 test("Paystack webhook rejects an invalid signature before touching the database", async () => {
   let queried = false;
   const service = createPaystackService({ query: async () => { queried = true; } }, { enabled: true,
