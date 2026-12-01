@@ -217,7 +217,7 @@ private fun DriverHome() {
               Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                 Column(Modifier.padding(16.dp)) {
                   Text("PAYMENTS & PAYOUTS", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                  Text(if (BuildConfig.PAYMENTS_ENABLED) "Staging card activation checkout can be enabled. Bank-account setup and driver payouts are still unavailable." else "Bank and payout controls remain disabled until the final payment-provider stage.", color = Muted, fontSize = 11.sp)
+                  Text(if (BuildConfig.PAYMENTS_ENABLED) "Test-mode card activation is enabled for this staging build. Bank setup and payouts remain unavailable." else "Card activation checkout is disabled in this build. Bank setup and payouts remain unavailable.", color = Muted, fontSize = 11.sp)
                 }
               }
             }
