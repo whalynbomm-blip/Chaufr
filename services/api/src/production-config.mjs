@@ -29,6 +29,9 @@ export function validateProductionEnvironment(env = process.env) {
   const paystackSecret = String(env.PAYSTACK_SECRET_KEY ?? "").trim();
   if (!["test", "live"].includes(paystackMode)) throw new Error("PAYSTACK_MODE must be test or live");
   if (paystackEnabled && !paystackSecret) throw new Error("PAYSTACK_SECRET_KEY is required when Chaufr payments are enabled");
+  const paystackWebhookSecret = String(env.PAYSTACK_WEBHOOK_SECRET ?? "").trim();
+  if (paystackEnabled && !paystackWebhookSecret) throw new Error("PAYSTACK_WEBHOOK_SECRET is required when Chaufr payments are enabled");
+  if (paystackWebhookSecret && !paystackWebhookSecret.startsWith("whsec_")) throw new Error("PAYSTACK_WEBHOOK_SECRET must be a Paystack webhook signing secret");
   if (paystackSecret && !/^sk_(test|live)_/.test(paystackSecret)) throw new Error("PAYSTACK_SECRET_KEY must be a Paystack secret key");
   if (paystackSecret && !paystackSecret.startsWith("sk_" + paystackMode + "_")) {
     throw new Error("PAYSTACK_SECRET_KEY does not match PAYSTACK_MODE");
