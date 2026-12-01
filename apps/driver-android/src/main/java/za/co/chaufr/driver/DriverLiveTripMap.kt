@@ -61,7 +61,9 @@ fun DriverLiveTripMap(trip: JSONObject) {
     val duration = trip.optDouble("durationMinutes", 0.0)
     val started = trip.optString("startedAt")
     val elapsed = if (started.isBlank()) 0.0 else try { Duration.between(Instant.parse(started), Instant.now()).seconds.coerceAtLeast(0) / 60.0 } catch (_: Exception) { 0.0 }
-    val gpsRouteProgress = if (status == "in_progress" && driverPoint != null) calculateDriverRouteProgress(points, driverPoint) else null
+    val locationSeenAt = driverLocation?.optString("lastSeenAt").orEmpty()
+    val locationAgeSeconds = if (locationSeenAt.isBlank()) null else try { Duration.between(Instant.parse(locationSeenAt), Instant.now()).seconds.coerceAtLeast(0) } catch (_: Exception) { null }
+    val gpsRouteProgress = if (status == "in_progress" && driverPoint != null && locationAgeSeconds != null && locationAgeSeconds <= 30) calculateDriverRouteProgress(points, driverPoint) else null
     val gpsRemainingKm = gpsRouteProgress?.second
     val progress = if (status == "completed") 1f else gpsRouteProgress?.first ?: 0f
     val gpsEtaMinutes = if (gpsRemainingKm != null && trip.optDouble("distanceKm", 0.0) > 0 && duration > 0) {
@@ -87,10 +89,6 @@ fun DriverLiveTripMap(trip: JSONObject) {
                 } else "Planned route: ${duration.toInt()} min · ${String.format("%.1f", trip.optDouble("distanceKm"))} km",
                 color = Color(0xFF64748B)
             )
-            val locationSeenAt = driverLocation?.optString("lastSeenAt").orEmpty()
-            val locationAgeSeconds = if (locationSeenAt.isBlank()) null else try {
-                Duration.between(Instant.parse(locationSeenAt), Instant.now()).seconds.coerceAtLeast(0)
-            } catch (_: Exception) { null }
             val accuracy = driverLocation?.optDouble("accuracyMeters", Double.NaN)
             Text(
                 when {
