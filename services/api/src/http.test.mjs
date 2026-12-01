@@ -26,7 +26,10 @@ test("health endpoint reports service status", async () => {
 });
 
 test("health endpoint reports database-connected status when configured", async () => {
-  const database = {\n    query: async () => ({ rows: [], rowCount: 1 }),\n    connect: async () => ({ query: async () => ({ rows: [], rowCount: 1 }), release() {} }),\n  };
+  const database = {
+    query: async () => ({ rows: [], rowCount: 1 }),
+    connect: async () => ({ query: async () => ({ rows: [], rowCount: 1 }), release() {} }),
+  };
   await withServer(async (base) => {
     const response = await fetch(`${base}/health`);
     assert.equal(response.status, 200);
