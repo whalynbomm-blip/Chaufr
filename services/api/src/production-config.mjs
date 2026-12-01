@@ -22,6 +22,21 @@ export function validateProductionEnvironment(env = process.env) {
   decodeKey("DOCUMENT_ENCRYPTION_KEY", env.DOCUMENT_ENCRYPTION_KEY);
   if (String(env.FARE_CURRENCY || "ZAR").toUpperCase() !== "ZAR") throw new Error("Production currency must be ZAR");
 
+  // Paystack remains disabled by default. Production must not start with
+  // checkout enabled unless the secret is present and matches the declared mode.
+  const paystackEnabled = String(env.CHAUFR_PAYMENTS_ENABLED ?? "false").toLowerCase() === "true";
+  const paystackMode = String(env.PAYSTACK_MODE ?? "test").toLowerCase();
+  const paystackSecret = String(env.PAYSTACK_SECRET_KEY ?? "").trim();
+  if (!["test", "live"].includes(paystackMode)) throw new Error("PAYSTACK_MODE must be test or live");
+  if (paystackEnabled && !paystackSecret) throw new Error("PAYSTACK_SECRET_KEY is required when Chaufr payments are enabled");
+  if (paystackSecret && !/^sk_(test|live)_/.test(paystackSecret)) throw new Error("PAYSTACK_SECRET_KEY must be a Paystack secret key");
+  if (paystackSecret && !paystackSecret.startsWith("sk_" + paystackMode + "_")) {
+    throw new Error("PAYSTACK_SECRET_KEY does not match PAYSTACK_MODE");
+  }
+  if (paystackEnabled && paystackMode !== "test" && env.CHAUFR_LIVE_PAYMENTS_APPROVED !== "true") {
+    throw new Error("Live Paystack payments require explicit owner launch approval");
+  }
+
   const firebaseConfigured = Boolean(String(env.FIREBASE_SERVICE_ACCOUNT_JSON ?? "").trim());
   if (firebaseConfigured) {
     let firebase;
@@ -48,6 +63,8 @@ export function validateProductionEnvironment(env = process.env) {
     optional: {
       firebasePush: firebaseConfigured,
       twilioSms: twilioConfigured,
+      paystack: paystackEnabled,
+      paystackMode: paystackSecret ? paystackMode : null,
     },
   };
 }
