@@ -40,9 +40,9 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.annotations.PolylineOptions
-import java.net.HttpURLConnection
 import java.net.URLEncoder
 import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 
 data class ChaufrLatLng(val latitude: Double, val longitude: Double) {
     fun toMapLibre() = LatLng(latitude, longitude)
@@ -215,7 +215,7 @@ fun OpenStreetMapRoutePicker(
 
 private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Dispatchers.IO) {
     val encoded = URLEncoder.encode(query, "UTF-8")
-    val connection = URL("https://nominatim.openstreetmap.org/search?q=$encoded&format=jsonv2&limit=5&countrycodes=za").openConnection() as HttpURLConnection
+    val connection = URL("https://nominatim.openstreetmap.org/search?q=$encoded&format=jsonv2&limit=5&countrycodes=za").openConnection() as HttpsURLConnection
     connection.connectTimeout = 8000
     connection.readTimeout = 10000
     connection.setRequestProperty("User-Agent", "ChaufrAndroid/1.0 (openstreetmap address search)")
