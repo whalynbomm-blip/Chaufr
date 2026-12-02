@@ -21,20 +21,21 @@ This checklist separates repository work from account setup and physical-device 
 
 ## Automated checks
 
-The latest integration-branch run passed both Android debug builds, API unit tests, Docker image build and fare-engine tests. The latest CodeQL check reports no new alerts introduced by the current change; the Java/Kotlin scan is still running. The APKs are debug review builds, not production-signed.
+The latest integration-branch run passed both Android debug builds, API unit tests, Docker image build and fare-engine tests. The JavaScript CodeQL scan passed; the Java/Kotlin scan is still running. The APKs are debug review builds, not production-signed.
 
 - [x] Previous passenger and driver Android debug builds
-- [x] Latest passenger and driver Android debug builds (run 46989954583; commit `0b47a64f0c3996e1b97919f38270ac70500cb8da`)
-- [x] Latest API unit tests and Docker image build (run 46989954567)
-- [x] Latest fare-engine tests (run 46989954432)
-- [x] Latest CodeQL check reports no new alerts in changed code (Java/Kotlin scan still running at documentation update)
+- [x] Latest passenger and driver Android debug builds (run 46990322906; commit `ef9840d1da11e2fb7dc024ef6f34cc2bf786814a`)
+- [x] Latest API unit tests and Docker image build (run 46990323022)
+- [x] Latest fare-engine tests (run 46990323080)
+- [x] Latest JavaScript CodeQL scan completed successfully (run 46990323048)
+- [ ] Latest Java/Kotlin CodeQL analysis still running (run 46990323048)
 - [x] Previous fare-engine and PostgreSQL integration tests
 - [x] Previous CodeQL analysis completed
 - [x] Latest Android builds after offer-map and HTTPS hardening (run 46315117055; commit 4c644c8e8676c341ced7a9f86f38d2a7b03225f2)
 - [x] Latest fare-engine/API test workflow after offer-route regression test (run 46315119531)
 - [x] Latest CodeQL workflow completed successfully for Java/Kotlin and JavaScript (run 46315119549); review outstanding repository alerts separately before public release
 
-APK artifact for review: [Download Chaufr passenger and driver debug APKs](https://github.com/whalynbomm-blip/Chaufr/actions/runs/46989954583/artifacts/15664770778). The artifact expires 2 March 2027 and contains debug builds only.
+Latest APK artifact for review: [Download Chaufr passenger and driver debug APKs](https://github.com/whalynbomm-blip/Chaufr/actions/runs/46990322906/artifacts/15665245896). The artifact expires 2 March 2027 and contains debug builds only.
 
 ## Owner / operator tasks — no production activity has been performed
 
