@@ -74,4 +74,4 @@ jobs:
         if: success()
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: results/${{ matrix.language }}.sarif
+          sarif_file: results/${{ matrix.language == 'java-kotlin' && 'java' || matrix.language }}.sarif
