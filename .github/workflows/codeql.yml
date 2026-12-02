@@ -57,13 +57,21 @@ jobs:
       - name: Build Android apps for CodeQL
         if: matrix.language == 'java-kotlin'
         run: gradle --no-daemon :apps:passenger-android:assembleDebug :apps:driver-android:assembleDebug
-      - name: Analyze
+      - name: Analyze and retain SARIF
         uses: github/codeql-action/analyze@v4
-      - name: Upload CodeQL SARIF report for review
+        with:
+          output: results
+          upload: false
+      - name: Archive CodeQL SARIF report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: codeql-sarif-${{ matrix.language }}
           path: results/*.sarif
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
+      - name: Upload CodeQL results to GitHub Security
+        if: success()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: results/${{ matrix.language }}.sarif
