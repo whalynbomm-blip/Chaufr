@@ -47,14 +47,10 @@ fun DriverLiveTripMap(trip: JSONObject) {
     val context = LocalContext.current
     val mapHasInternet = remember(context) { driverTripMapHasInternet(context) }
     val route = trip.optJSONObject("route") ?: JSONObject()
-    val pickup = route.optJSONObject("pickup")?.let { LatLng(it.optDouble("latitude"), it.optDouble("longitude")) }
-    val destination = route.optJSONObject("destination")?.let { LatLng(it.optDouble("latitude"), it.optDouble("longitude")) }
+    val pickup = readDriverMapPoint(route.optJSONObject("pickup"))
+    val destination = readDriverMapPoint(route.optJSONObject("destination"))
     val driverLocation = trip.optJSONObject("driverLocation")
-    val driverPoint = driverLocation?.let {
-        val latitude = it.optDouble("latitude", Double.NaN)
-        val longitude = it.optDouble("longitude", Double.NaN)
-        if (latitude.isFinite() && latitude in -90.0..90.0 && longitude.isFinite() && longitude in -180.0..180.0) LatLng(latitude, longitude) else null
-    }
+    val driverPoint = readDriverMapPoint(driverLocation)
     val encoded = route.optString("encodedPolyline")
     val points = remember(encoded) { decodeDriverPolyline(encoded) }
     val status = trip.optString("status")
@@ -135,6 +131,14 @@ private fun decodeDriverPolyline(encoded: String): List<LatLng> {
 }
 
 
+private fun readDriverMapPoint(value: JSONObject?): LatLng? {
+    if (value == null) return null
+    val latitude = value.optDouble("latitude", Double.NaN)
+    val longitude = value.optDouble("longitude", Double.NaN)
+    return if (latitude.isFinite() && latitude in -90.0..90.0 &&
+        longitude.isFinite() && longitude in -180.0..180.0) LatLng(latitude, longitude) else null
+}
+
 private fun calculateDriverRouteProgress(points: List<LatLng>, current: LatLng): Pair<Float, Double>? {
     if (points.size < 2) return null
     fun metres(a: LatLng, b: LatLng): Double {
@@ -145,10 +149,40 @@ private fun calculateDriverRouteProgress(points: List<LatLng>, current: LatLng):
     val segmentLengths = points.zipWithNext { a, b -> metres(a, b) }
     val total = segmentLengths.sum()
     if (total <= 0.0) return null
-    val nearestIndex = points.indices.minByOrNull { index -> metres(points[index], current) } ?: return null
-    val travelled = segmentLengths.take(nearestIndex).sum()
-    val remaining = (total - travelled).coerceAtLeast(0.0)
-    return ((travelled / total).toFloat().coerceIn(0f, 0.99f)) to (remaining / 1000.0)
+
+    // Project GPS onto each route segment, rather than snapping to a route vertex.
+    // This produces smoother progress on long or sparsely sampled route segments.
+    val earthRadius = 6_371_000.0
+    val referenceLatitude = Math.toRadians(current.latitude)
+    fun projected(point: LatLng): Pair<Double, Double> {
+        val x = Math.toRadians(point.longitude - current.longitude) * earthRadius * kotlin.math.cos(referenceLatitude)
+        val y = Math.toRadians(point.latitude - current.latitude) * earthRadius
+        return x to y
+    }
+    var bestDistance = Double.POSITIVE_INFINITY
+    var bestTravelled = 0.0
+    var distanceBeforeSegment = 0.0
+    for (index in 0 until points.lastIndex) {
+        val (ax, ay) = projected(points[index])
+        val (bx, by) = projected(points[index + 1])
+        val dx = bx - ax
+        val dy = by - ay
+        val lengthSquared = dx * dx + dy * dy
+        val fraction = if (lengthSquared <= 0.0) 0.0 else
+            (-(ax * dx + ay * dy) / lengthSquared).coerceIn(0.0, 1.0)
+        val nearestX = ax + fraction * dx
+        val nearestY = ay + fraction * dy
+        val distance = kotlin.math.hypot(nearestX, nearestY)
+        if (distance < bestDistance) {
+            bestDistance = distance
+            bestTravelled = distanceBeforeSegment + segmentLengths[index] * fraction
+        }
+        distanceBeforeSegment += segmentLengths[index]
+    }
+    // Do not report misleading progress if GPS is far away from the planned route.
+    if (!bestDistance.isFinite() || bestDistance > 1_500.0) return null
+    val remaining = (total - bestTravelled).coerceAtLeast(0.0)
+    return ((bestTravelled / total).toFloat().coerceIn(0f, 0.99f)) to (remaining / 1000.0)
 }
 
 @Composable
