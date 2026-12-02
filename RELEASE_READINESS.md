@@ -32,10 +32,11 @@ The previous baseline run passed both Android debug builds, fare-engine/PostgreS
 
 ## Owner / operator tasks — no production activity has been performed
 
-- [ ] Deploy the API to a staging environment using `render.yaml` (or another approved host).
-- [ ] Provision the staging PostgreSQL database and apply migrations in order after checking the migration ledger.
+- [x] Deploy the API to the Render staging service; `/health` returned `status: ok`.
+- [x] Confirm the staging API can connect to the Supabase PostgreSQL database (`database: connected`).
+- [ ] Verify the applied migration ledger against migrations 0001–0030 before further schema changes.
 - [ ] Configure server encryption, session, SMS and other required secrets in the hosting provider; never put secrets in Git or chat.
-- [ ] Add the staging HTTPS API URL as the GitHub Actions secret `CHAUFR_API_BASE_URL`, then build APKs with that URL.
+- [x] Configure Android builds to default to the live staging HTTPS API URL when `CHAUFR_API_BASE_URL` is not set; the secret can override it for other environments.
 - [ ] Configure Firebase/FCM and SMS provider credentials; test delivery and permission/opt-out behavior.
 - [ ] Configure secure document storage, encryption and retention policy.
 - [ ] Configure owner dashboard access and test owner authorization.
@@ -65,7 +66,7 @@ The previous baseline run passed both Android debug builds, fare-engine/PostgreS
 
 ## Launch blockers / known limits
 
-- Staging API/database and required secrets have not been provisioned or verified from this repository workflow.
+- Render staging API is live and Supabase database connectivity is confirmed. Health currently reports push notifications and emergency SMS as not configured; verify remaining server secrets and migration ledger before release.
 - No physical-device testing or production deployment is claimed complete.
 - Account recovery and phone/email ownership verification need a production-ready delivery workflow.
 - ETA/live routing needs staging and real-device validation; estimates must not be marketed as traffic-perfect.
