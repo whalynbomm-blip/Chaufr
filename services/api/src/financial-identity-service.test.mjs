@@ -1,0 +1,322 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { createPaystackService, createDriverVerificationService } from "./financial-identity-service.mjs";
+
+test("signed Paystack webhooks remain available for reconciliation while new payments are disabled", async () => {
+  let queried = false;
+  const secretKey = "configured_but_not_activated";
+  const service = createPaystackService({ query: async () => { queried = true; return { rows: [], rowCount: 0 }; } }, {
+    secretKey,
+    enabled: false,
+  });
+  const raw = Buffer.from(JSON.stringify({ event: "ping", data: { id: 321, reference: "chf_disabled" } }));
+  const signature = createHmac("sha512", secretKey).update(raw).digest("hex");
+  const result = await service.handleWebhook(raw, signature);
+  assert.equal(result.received, true);
+  assert.equal(queried, true);
+});
+
+test("disabled payment operations fail before creating intents, refunds or payouts", async () => {
+  let databaseTouched = false;
+  const pool = {
+    query: async () => { databaseTouched = true; return { rows: [], rowCount: 0 }; },
+    connect: async () => { databaseTouched = true; throw new Error("Database must not be touched"); },
+  };
+  const service = createPaystackService(pool, { secretKey: "test_secret", enabled: false });
+  const owner = { id: "owner-1", role: "owner" };
+  const driver = { id: "driver-1", role: "driver" };
+  const passenger = { id: "passenger-1", role: "passenger" };
+  const operations = [
+    () => service.createCheckout(passenger, { purpose: "passenger_trip", tripId: "11111111-1111-4111-8111-111111111111" }),
+    () => service.requestRefund(owner, "22222222-2222-4222-8222-222222222222"),
+    () => service.setPayoutAccount(driver, { accountNumber: "12345678", accountHolderName: "Test Driver", bankCode: "123456", bankName: "Test Bank" }),
+    () => service.payDriverEarnings(owner, "33333333-3333-4333-8333-333333333333"),
+    () => service.payRewardCommission(owner, "44444444-4444-4444-8444-444444444444"),
+  ];
+  for (const operation of operations) {
+    await assert.rejects(operation, (error) => error.status === 503 && /payments are disabled/i.test(error.message));
+  }
+  assert.equal(databaseTouched, false);
+});
+
+test("Paystack webhook rejects an invalid signature before touching the database", async () => {
+  let queried = false;
+  const service = createPaystackService({ query: async () => { queried = true; } }, { enabled: true,
+    secretKey: "test_secret",
+    fetchImpl: async () => { throw new Error("Provider must not be called"); },
+  });
+  await assert.rejects(
+    () => service.handleWebhook(Buffer.from(JSON.stringify({ event: "unknown", data: { id: "1" } })), "bad"),
+    (error) => error.status === 401,
+  );
+  assert.equal(queried, false);
+});
+
+test("Paystack webhook accepts an authentic event and stores it idempotently", async () => {
+  const calls = [];
+  const pool = { query: async (sql, params) => { calls.push({ sql, params }); return { rows: [], rowCount: 0 }; } };
+  const service = createPaystackService(pool, { enabled: true, secretKey: "test_secret" });
+  const raw = Buffer.from(JSON.stringify({ event: "ping", data: { id: 123, reference: "chf_test" } }));
+  const signature = createHmac("sha512", "test_secret").update(raw).digest("hex");
+  const result = await service.handleWebhook(raw, signature);
+  assert.equal(result.received, true);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].sql, /payment_provider_events/);
+});
+
+test("duplicate successful Paystack charge event is claimed once before ledger processing", async () => {
+  const intentId = "11111111-1111-4111-8111-111111111111";
+  const raw = Buffer.from(JSON.stringify({
+    event: "charge.success",
+    data: { id: 987654, reference: "chf_duplicate_test" },
+  }));
+  const signature = createHmac("sha512", "test_secret").update(raw).digest("hex");
+  const clientCalls = [];
+  const client = {
+    query: async (sql, params) => {
+      clientCalls.push({ sql, params });
+      if (sql.includes("INSERT INTO payment_provider_events")) return { rows: [], rowCount: 0 };
+      return { rows: [], rowCount: 0 };
+    },
+    release: () => {},
+  };
+  const pool = {
+    query: async (sql) => {
+      assert.match(sql, /FROM payment_intents WHERE id=\$1/);
+      return { rows: [{
+        id: intentId, amount_minor: 3000, user_id: "22222222-2222-4222-8222-222222222222",
+        purpose: "driver_activation", trip_id: null, activation_id: "33333333-3333-4333-8333-333333333333",
+        status: "paid", provider_reference: "chf_duplicate_test",
+      }], rowCount: 1 };
+    },
+    connect: async () => client,
+  };
+  const service = createPaystackService(pool, { enabled: true,
+    secretKey: "test_secret",
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        status: true,
+        data: {
+          status: "success", currency: "ZAR", amount: 3000,
+          reference: "chf_duplicate_test", metadata: { chaufrIntentId: intentId },
+        },
+      }),
+    }),
+  });
+  const result = await service.handleWebhook(raw, signature);
+  assert.equal(result.duplicate, true);
+  assert.equal(clientCalls.filter((call) => call.sql.includes("INSERT INTO payment_provider_events")).length, 1);
+  assert.equal(clientCalls.some((call) => call.sql.includes("UPDATE payment_intents SET status='paid'")), false);
+});
+
+test("driver verification documents cannot be uploaded by a passenger", async () => {
+  const service = createDriverVerificationService({ query: async () => { throw new Error("Database must not be touched"); } }, {
+    encryptionKey: Buffer.alloc(32, 1).toString("base64"),
+  });
+  await assert.rejects(
+    () => service.upload({ id: "p1", role: "passenger" }, {}),
+    (error) => error.status === 403,
+  );
+});
+
+test("Paystack timestamped webhook signature uses the dedicated webhook secret", async () => {
+  const pool = { query: async () => ({ rows: [], rowCount: 0 }) };
+  const service = createPaystackService(pool, { enabled: true, secretKey: "api_secret", webhookSecret: "whsec_test" });
+  const raw = Buffer.from(JSON.stringify({ event: "ping", data: { id: 456, reference: "chf_new" } }));
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const digest = createHmac("sha512", "whsec_test").update(timestamp + ".").update(raw).digest("hex");
+  const result = await service.handleWebhook(raw, `t=${timestamp},v1=whk_test:${digest}`);
+  assert.equal(result.received, true);
+});
+
+test("ambiguous Paystack transfer errors keep driver payout processing to prevent duplicate retries", async () => {
+  const calls = [];
+  const pool = {
+    async query(sql, params = []) {
+      const query = String(sql);
+      calls.push({ query, params });
+      if (query.includes("FROM trips t JOIN driver_payout_accounts")) {
+        return { rowCount: 1, rows: [{
+          id: "44444444-4444-4444-8444-444444444444",
+          driver_user_id: "55555555-5555-4555-8555-555555555555",
+          driver_earnings: "88.00", reward_redemption: "false",
+          paystack_recipient_code: "RCP_test",
+        }] };
+      }
+      return { rowCount: 1, rows: [] };
+    },
+  };
+  const service = createPaystackService(pool, { enabled: true,
+    secretKey: "test_secret",
+    fetchImpl: async () => { throw new Error("network timeout after request"); },
+  });
+  await assert.rejects(
+    service.payDriverEarnings({ id: "66666666-6666-4666-8666-666666666666", role: "owner" },
+      "44444444-4444-4444-8444-444444444444"),
+    /network timeout/,
+  );
+  const payoutUpdate = calls.find((call) => call.query.includes("UPDATE driver_payouts SET status='processing'"));
+  assert.ok(payoutUpdate, "ambiguous transfer must remain processing");
+  assert.equal(calls.some((call) => call.query.includes("SET status=$2") && call.params[1] === "failed"), false);
+});
+
+test("ambiguous Paystack refund submission is claimed once and cannot be retried", async () => {
+  const calls = [];
+  let claimed = false;
+  const pool = {
+    async query(sql, params = []) {
+      const query = String(sql);
+      calls.push({ query, params });
+      if (query.includes("UPDATE payment_refunds SET status='processing'")) {
+        if (claimed) return { rowCount: 0, rows: [] };
+        claimed = true;
+        return { rowCount: 1, rows: [{
+          id: "77777777-7777-4777-8777-777777777777",
+          trip_id: "88888888-8888-4888-8888-888888888888",
+          amount_minor: 5000,
+          reason: "Passenger cancellation",
+          payment_intent_id: "99999999-9999-4999-8999-999999999999",
+        }] };
+      }
+      if (query.includes("SELECT provider_reference FROM payment_intents")) {
+        return { rowCount: 1, rows: [{ provider_reference: "chf_original_payment" }] };
+      }
+      return { rowCount: 1, rows: [] };
+    },
+  };
+  const service = createPaystackService(pool, { enabled: true,
+    secretKey: "test_secret",
+    fetchImpl: async () => { throw new Error("network timeout after refund submission"); },
+  });
+  const owner = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", role: "owner" };
+  await assert.rejects(
+    service.requestRefund(owner, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"),
+    /network timeout/,
+  );
+  assert.equal(claimed, true);
+  assert.equal(calls.some((call) => call.query.includes("UPDATE payment_refunds SET status='processing'")), true);
+  await assert.rejects(
+    service.requestRefund(owner, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"),
+    (error) => error.status === 404,
+  );
+  assert.equal(calls.filter((call) => call.query.includes("UPDATE payment_refunds SET status='processing'")).length, 2);
+});
+
+
+test("vehicle compliance uploads reject malformed calendar expiry dates before database access", async () => {
+  let queried = false;
+  const service = createDriverVerificationService({ query: async () => { queried = true; throw new Error("Database must not be touched"); } }, {
+    encryptionKey: Buffer.alloc(32, 1).toString("base64"),
+  });
+  const driver = { id: "driver-expiry-test", role: "driver" };
+  const base64 = Buffer.from("%PDF-1.7 test document").toString("base64");
+  await assert.rejects(
+    () => service.upload(driver, {
+      documentType: "vehicle_roadworthy",
+      expiryDate: "2026-02-31",
+      mimeType: "application/pdf",
+      base64,
+      fileName: "roadworthy.pdf",
+    }),
+    (error) => error.status === 400 && /expiry date/i.test(error.message),
+  );
+  assert.equal(queried, false);
+});
+
+
+test("vehicle compliance upload accepts a real calendar expiry date and persists it", async () => {
+  let insertedParams;
+  const pool = {
+    async query(sql, params) {
+      if (String(sql).includes("INSERT INTO driver_verification_documents")) {
+        assert.match(String(sql), /expiry_date/);
+        insertedParams = params;
+        return { rowCount: 1, rows: [{ id: "document-expiry-test", expiry_date: params[8] }] };
+      }
+      return { rowCount: 1, rows: [] };
+    },
+  };
+  const service = createDriverVerificationService(pool, {
+    encryptionKey: Buffer.alloc(32, 1).toString("base64"),
+  });
+  const base64 = Buffer.from("%PDF-1.7 test document").toString("base64");
+  const result = await service.upload({ id: "driver-expiry-test", role: "driver" }, {
+    documentType: "vehicle_roadworthy",
+    expiryDate: "2027-06-30",
+    mimeType: "application/pdf",
+    base64,
+    fileName: "roadworthy.pdf",
+  });
+  assert.equal(insertedParams[8], "2027-06-30");
+  assert.equal(result.document.expiry_date, "2027-06-30");
+});
+
+
+test("owner document review locks the driver profile before applying approval", async () => {
+  const calls = [];
+  const client = {
+    async query(sql, params = []) {
+      const query = String(sql);
+      calls.push({ query, params });
+      if (query.includes("SELECT driver_user_id,document_type")) {
+        return { rowCount: 1, rows: [{ driver_user_id: "driver-1", document_type: "drivers_licence" }] };
+      }
+      if (query.includes("SELECT user_id FROM driver_profiles")) {
+        return { rowCount: 1, rows: [{ user_id: "driver-1" }] };
+      }
+      if (query.includes("SELECT (SELECT status FROM driver_verification_documents")) {
+        return { rowCount: 1, rows: [{ licence_status: "approved", selfie_status: "approved" }] };
+      }
+      return { rowCount: 1, rows: [] };
+    },
+    release() {},
+  };
+  const service = createDriverVerificationService({
+    query: async () => ({ rowCount: 1, rows: [] }),
+    connect: async () => client,
+  }, { encryptionKey: Buffer.alloc(32, 1).toString("base64") });
+
+  const result = await service.review({ id: "owner-1", role: "owner" }, "document-1", "approved");
+  assert.equal(result.status, "approved");
+  const profileLock = calls.findIndex((call) => call.query.includes("SELECT user_id FROM driver_profiles"));
+  const documentUpdate = calls.findIndex((call) => call.query.includes("UPDATE driver_verification_documents SET status"));
+  const latestEvidence = calls.findIndex((call) => call.query.includes("SELECT (SELECT status FROM driver_verification_documents"));
+  assert.ok(profileLock > 0);
+  assert.ok(documentUpdate > profileLock);
+  assert.ok(latestEvidence > documentUpdate);
+  assert.ok(calls.some((call) => call.query === "COMMIT"));
+});
+
+
+test("reviewing an older bank confirmation cannot verify a newer pending bank proof", async () => {
+  const calls = [];
+  const client = {
+    async query(sql, params = []) {
+      const query = String(sql);
+      calls.push({ query, params });
+      if (query.includes("SELECT driver_user_id,document_type")) {
+        return { rowCount: 1, rows: [{ driver_user_id: "driver-2", document_type: "bank_confirmation" }] };
+      }
+      if (query.includes("SELECT user_id FROM driver_profiles")) {
+        return { rowCount: 1, rows: [{ user_id: "driver-2" }] };
+      }
+      if (query.includes("SELECT id,status FROM driver_verification_documents")) {
+        return { rowCount: 1, rows: [{ id: "newer-document", status: "pending" }] };
+      }
+      if (query.includes("SELECT (SELECT status FROM driver_verification_documents")) {
+        return { rowCount: 1, rows: [{ licence_status: "pending", selfie_status: "pending" }] };
+      }
+      return { rowCount: 1, rows: [] };
+    },
+    release() {},
+  };
+  const service = createDriverVerificationService({
+    query: async () => ({ rowCount: 1, rows: [] }),
+    connect: async () => client,
+  }, { encryptionKey: Buffer.alloc(32, 1).toString("base64") });
+
+  await service.review({ id: "owner-1", role: "owner" }, "older-document", "approved");
+  assert.equal(calls.some((call) => call.query.includes("UPDATE driver_payout_accounts SET status")), false);
+});

@@ -108,3 +108,39 @@ test("route preview returns a server-calculated fare and signed route token", as
     assert.equal(quote.quoteToken, "signed-route-token");
   }, { routesService });
 });
+
+
+test("route preview rate limit rejects requests after the configured burst", async () => {
+  const routesService = {
+    computeRoute: async () => ({
+      distanceKm: 2,
+      durationMinutes: 5,
+      encodedPolyline: "encoded",
+      trafficAware: false,
+    }),
+    signRouteQuote: () => "token",
+    verifyRouteQuote: () => false,
+  };
+  await withServer(async (base) => {
+    const payload = {
+      origin: { latitude: -33.9, longitude: 18.4 },
+      destination: { latitude: -33.91, longitude: 18.42 },
+      vehicleCategory: "standard",
+    };
+    for (let i = 0; i < 30; i += 1) {
+      const response = await fetch(base + "/v1/routes/preview", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      assert.equal(response.status, 200, `request ${i + 1} should be allowed`);
+    }
+    const limited = await fetch(base + "/v1/routes/preview", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(limited.status, 429);
+    assert.match((await limited.json()).error, /too many route requests/i);
+  }, { routesService });
+});

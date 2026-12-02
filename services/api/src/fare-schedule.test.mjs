@@ -17,13 +17,13 @@ const config = {
   durationFareBands: [
     { maxMinutes: 7, startingFare: 40 },
     { maxMinutes: 15, startingFare: 50 },
-    { maxMinutes: 22, startingFare: 85 },
     { maxMinutes: 29, startingFare: 100 },
     { maxMinutes: 39, startingFare: 150 },
     { maxMinutes: 49, startingFare: 170 },
     { maxMinutes: 59, startingFare: 200 },
     { maxMinutes: Number.MAX_SAFE_INTEGER, startingFare: 250 },
   ],
+  smartFareSettings: { smoothDurationTransitions: false, maxAutomaticAdjustmentPercent: 15 },
   trafficAdjustmentsByDuration: {
     short: { normal: 0, moderate: 10, heavy: 15, severe: 20 },
     medium: { normal: 0, moderate: 10, heavy: 15, severe: 25 },
@@ -35,14 +35,25 @@ const config = {
 const quote = (durationMinutes, trafficLevel = "normal", vehicleCategory = "standard", distanceKm = 2) =>
   calculateFare({ distanceKm, durationMinutes, vehicleCategory, trafficLevel }, config);
 
+test("keeps owner-approved duration bands fixed unless smoothing is explicitly enabled", () => {
+  const fixedConfig = { ...config };
+  delete fixedConfig.smartFareSettings;
+  const fixedQuote = calculateFare({ distanceKm: 2, durationMinutes: 25, vehicleCategory: "standard" }, fixedConfig);
+  assert.equal(fixedQuote.passengerTotal, 100);
+
+  const smoothedConfig = { ...config, smartFareSettings: { smoothDurationTransitions: true } };
+  const smoothedQuote = calculateFare({ distanceKm: 2, durationMinutes: 25, vehicleCategory: "standard" }, smoothedConfig);
+  assert.ok(smoothedQuote.passengerTotal < 100);
+});
+
 test("applies the short journey starting fare", () => {
   assert.equal(quote(7).passengerTotal, 40);
 });
 
 test("keeps 10-15 minute fares between R50 and R70 using traffic bands", () => {
   assert.equal(quote(12, "normal").passengerTotal, 50);
-  assert.equal(quote(12, "moderate").passengerTotal, 60);
-  assert.equal(quote(12, "severe").passengerTotal, 70);
+  assert.equal(quote(12, "moderate").passengerTotal, 57.5);
+  assert.equal(quote(12, "severe").passengerTotal, 57.5);
 });
 
 test("applies the agreed longer journey starting fares", () => {
@@ -56,8 +67,8 @@ test("applies the agreed longer journey starting fares", () => {
 test("uses the illustrative 30 minute traffic increases", () => {
   assert.equal(quote(30, "normal").passengerTotal, 150);
   assert.equal(quote(30, "moderate").passengerTotal, 160);
-  assert.equal(quote(30, "heavy").passengerTotal, 175);
-  assert.equal(quote(30, "severe").passengerTotal, 190);
+  assert.equal(quote(30, "heavy").passengerTotal, 172.5);
+  assert.equal(quote(30, "severe").passengerTotal, 172.5);
 });
 
 test("deducts the 12 percent commission from the passenger fare", () => {

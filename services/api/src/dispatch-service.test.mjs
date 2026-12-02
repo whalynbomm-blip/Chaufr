@@ -33,8 +33,8 @@ test("dispatch selects the shortest traffic-aware ETA, not the closest straight-
     async computeRouteMatrix(origin, destinations) {
       assert.equal(destinations.length, 2);
       return [
-        { destinationIndex: 0, durationSeconds: 720, hasRoute: true },
-        { destinationIndex: 1, durationSeconds: 240, hasRoute: true },
+        { destinationIndex: 0, durationSeconds: 720, distanceMeters: 2600, hasRoute: true },
+        { destinationIndex: 1, durationSeconds: 240, distanceMeters: 1500, hasRoute: true },
       ];
     },
   };
@@ -42,6 +42,9 @@ test("dispatch selects the shortest traffic-aware ETA, not the closest straight-
   assert.equal(result.driverUserId, "driver-fast");
   assert.equal(result.rankingMethod, "chaufr_fairmatch_v1");
   assert.equal(result.estimatedPickupMinutes, 4);
+  assert.equal(result.distanceKm, 1.5);
+  assert.equal(result.straightLineDistanceKm, 1.8);
+  assert.equal(result.pickupDistanceSource, "traffic_aware_road_route");
   const insert = pool.calls.find((call) => call.sql.includes("INSERT INTO trip_offers"));
   assert.equal(insert.params[1], "driver-fast");
 });
@@ -59,4 +62,6 @@ test("dispatch falls back to nearest eligible driver when Google Routes fails", 
   );
   assert.equal(result.driverUserId, "driver-near");
   assert.equal(result.rankingMethod, "chaufr_fairmatch_v1");
+  assert.equal(result.distanceKm, 1);
+  assert.equal(result.pickupDistanceSource, "straight_line_fallback");
 });
