@@ -3,7 +3,7 @@
 Last reviewed: 3 December 2026  
 Working branch: `feature/mobile-backend-account-fare-fixes`  
 Integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2)  
-Latest fully CI-verified branch head: `aef6d68ee5eb19a0d550f46d77bcaadd8eeabaf8`. Newer commits are under verification; latest code head `7102f7f4773fc5ae94888deb26c3c3decd5d3569`; PR #2 remains draft.
+Latest fully CI-verified branch head: `aef6d68ee5eb19a0d550f46d77bcaadd8eeabaf8`. Newer commits are under verification; latest code head `9b85d9fbab97724d95307d15f3df721967bd9b60`; PR #2 remains draft.
 
 This document distinguishes repository implementation, automated verification, account configuration and physical-device acceptance. A green CI run is not proof that a complete ride has been tested.
 
@@ -25,6 +25,13 @@ The following newer commits contain additional backend lifecycle fixes and a pas
 - `ccd54b7187903774c9322fb9e7d5bd4e49c41e9f`: passenger fare explanation corrected to identify OpenStreetMap road-route estimates, not Google Maps or live-traffic routing.
 
 Latest observed checks: API tests and Docker [run 47171661067](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171661067) queued for code head `7102f7f`; fare-engine tests [run 47171188957](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171188957) passed; Android debug build retry [run 47171189029](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171189029) was still running at last check on Android source head `07cd7ca`; CodeQL [run 47171661152](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171661152) pending. The latest code-only API commit `7102f7f` adds an owner-verification regression test: a driver cannot be verified until both licence and selfie evidence are approved. Recheck workflows after documentation changes; do not infer green status from the older fully verified head.
+
+## Newer mobile reliability changes
+
+- `0eacd208ca9d41e1d1e2e065edabec8fbae63f04`: passenger Nominatim results now reject out-of-range coordinates and use a non-empty fallback label.
+- `9b85d9fbab97724d95307d15f3df721967bd9b60`: driver location updates now reject missing timestamps, fixes older than 60 seconds, future-dated fixes beyond 30 seconds, and invalid coordinates before refreshing presence.
+- API unit tests and Docker build passed on run [47176848252](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47176848252).
+- Android build [47176848292](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47176848292) and CodeQL [47176848791](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47176848791) were still running at the last status check. Do not treat the changes as fully verified until these finish successfully.
 
 ## Repository implementation
 
