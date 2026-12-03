@@ -1,106 +1,107 @@
 # Chaufr core completion checklist
 
-Payment gateway setup and activation are deliberately reserved for the final stage. Android builds default to `chaufrPaymentsEnabled=false`.
+Status updated 3 December 2026 on `feature/mobile-backend-account-fare-fixes`. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
+
+Payment gateway activation is deliberately reserved for the final stage. Android builds default to `chaufrPaymentsEnabled=false`; server payments remain disabled unless separately and explicitly configured.
 
 ## 1. Passenger app
 - [x] Immediate booking and server-calculated fare request.
-- [x] Active trip status and driver location refresh.
+- [x] Active trip status and driver-location refresh.
 - [x] Passenger trip cancellation and trip history.
 - [x] Rewards balance and ticket history.
-- [x] One-off and recurring scheduled ride creation.
-- [x] View and cancel future one-off rides and recurring rules.
+- [x] One-off and recurring scheduled ride creation, listing and cancellation.
 - [x] Trusted-contact add/list/remove management.
-- [x] Completed-trip rating selection and support ticket creation.
-- [ ] Connect the deployed HTTPS API; validate MapLibre/OpenStreetMap tiles, pickup/destination selection, OSRM route geometry and GPS updates on physical Android devices.
+- [x] Completed-trip rating and support ticket creation.
+- [ ] Physical-device acceptance: MapLibre/OpenStreetMap tiles, pickup/destination selection, address search, route geometry, GPS updates, booking, cancellation, rewards and receipts.
 
 ## 2. Driver app
-- [x] Online/offline presence flow and foreground location service.
-- [x] Incoming trip offers, accept/decline, start and complete trip.
+- [x] Online/offline presence and foreground location service.
+- [x] Incoming trip offers, accept/pass, start and complete trip.
 - [x] Driver profit and preference settings.
-- [x] Server-backed today's/lifetime earnings and recent completed trips.
-- [x] Scheduled pickup time shown on offers and current trips.
-- [x] Trusted-contact add/list/remove management.
-- [x] Completed-trip rating selection and support ticket creation.
-- [ ] Validate background location, notification delivery and trip lifecycle on physical Android devices.
+- [x] Authenticated server-backed earnings and recent completed-trip history.
+- [x] Scheduled pickup time on offers/current trips.
+- [x] Trusted-contact management, trip rating and support ticket creation.
+- [ ] Physical-device acceptance: background GPS, notifications, assigned-offer map, pickup, trip lifecycle and recovery after app/network interruption.
 
 ## 3. Safety Shield
 - [x] SOS event recording and in-app participant/trusted-account alerts.
-- [x] Trusted-contact management.
-- [x] Expiring live trip-sharing links.
+- [x] Trusted-contact management and expiring live trip-sharing links.
 - [x] Route-deviation and unusual-stop heuristics.
 - [x] Report/block and owner moderation workflows.
-- [x] Direct emergency dialer shortcuts for South African mobile emergency (112), police (10111) and ambulance (10177).
-- [ ] Configure FCM and test delivery; independently verify contact ownership.
-- [ ] SMS alerts to contacts without Chaufr accounts require configured provider and delivery tests. SOS does not dispatch emergency services.
+- [x] South African emergency dialer shortcuts (112, 10111 and 10177).
+- [ ] Configure FCM and verify delivery on devices.
+- [ ] Configure optional SMS and verify delivery/opt-out behavior.
+- [ ] Verify contact ownership and real-device SOS/trip-sharing flows.
+- Note: SOS does not dispatch emergency services.
 
 ## 4. Scheduled rides
 - [x] One-off and recurring weekday ride APIs.
-- [x] Passenger scheduled/recurring booking list and cancellation controls.
-- [x] Recurring occurrence materialization and minute worker.
-- [x] One-time passenger push reminder around 30 minutes before pickup.
-- [x] Driver-visible scheduled pickup label/time when the ride is dispatched.
-- [ ] Verify timing, timezone, restart/recovery and notification behavior in staging and on devices.
+- [x] Passenger scheduled/recurring booking list and cancellation.
+- [x] Recurring occurrence materialization and worker.
+- [x] Passenger pickup reminder event and driver-visible scheduled pickup time.
+- [ ] Verify timezone, timing, worker restart/recovery and notification delivery in staging/devices.
 
 ## 5. Driver verification
-- [x] Encrypted ID/passport, licence, vehicle and supporting-document uploads.
-- [x] Owner review queue with approve/reject controls and reason.
-- [x] Initial application requires SA driver's licence and selfie for manual comparison; PrDP is not an initial application gate.
-- [x] Driver online access blocked until required profile/vehicle/document checks pass.
-- [ ] Automated Home Affairs/licence-authority authenticity checks are not integrated.
-- [ ] Complete POPIA, consent, retention and secure document-access review before collecting real documents.
+- [x] Encrypted identity/licence/vehicle document upload workflow.
+- [x] Owner review queue with approve/reject controls and reasons.
+- [x] SA driver's licence and selfie requirements for manual review; PrDP is not an initial application gate.
+- [x] Driver online access gated by required profile/vehicle/document checks.
+- [ ] Secure document-storage, access, consent and retention review.
+- [ ] Manual review is not an authoritative Home Affairs/licence-authority authenticity check.
 
 ## 6. Owner dashboard
-- [x] Driver and vehicle verification.
+- [x] Driver and vehicle verification workflows.
 - [x] Safety report moderation.
-- [x] Support ticket inbox and owner replies.
+- [x] Support inbox and owner replies inside authenticated dashboard area.
 - [x] Fare and operational controls.
-- [ ] Securely provision production owner access and test audit/role boundaries after deployment.
+- [ ] Provision owner access securely; verify role boundaries, audit events and full support/approval workflows in staging.
 
-## 7. Backend
-- [x] Authenticated driver earnings endpoint and recent trip history.
+## 7. Backend and database
+- [x] Authenticated driver earnings and recent-trip endpoint.
 - [x] Passenger history includes persisted payment status.
 - [x] Scheduled reminder persistence and dispatch.
-- [x] Driver earnings and passenger history unit tests.
-- [ ] Email/phone ownership verification and password recovery (initial review documented in `docs/initial-backend-security-review.md`).
-- [x] Bounded process-local rate-limit storage prevents unbounded key growth.
-- [x] Initial backend authentication/security review recorded.
-- [ ] Shared/distributed rate limiting, production monitoring and stronger operational abuse controls.
-- [ ] Deploy API and managed PostgreSQL; apply migrations through 0030.
-- [ ] Validate migration rollback/restore strategy and backup restoration in staging.
+- [x] Bounded process-local rate-limit storage and initial authentication/security review.
+- [x] Migrations through 0031 applied to connected Supabase staging.
+- [x] RLS enabled on all 37 public tables; direct table grants to `anon`, `authenticated` and `PUBLIC` revoked.
+- [ ] Finish account recovery and phone/email ownership verification.
+- [ ] Add shared/distributed rate limiting, production monitoring and stronger operational abuse controls.
+- [ ] Verify migration ledger consistency, backup/restore strategy and a restore drill.
+- [ ] Recheck current Render staging health, API/database connectivity and private environment configuration before device acceptance.
 
 ## 8. Notifications
-- [x] FCM device registration and core trip notification plumbing.
+- [x] FCM device registration and trip-notification plumbing.
 - [x] Scheduled pickup reminder event.
-- [ ] Configure Firebase credentials and verify delivery on physical devices.
-- [ ] Configure Twilio (optional) and verify SMS to non-Chaufr contacts; keep absent provider paths clearly reported as unavailable.
+- [ ] Configure Firebase service account and test push delivery on passenger/driver devices.
+- [ ] Configure optional Twilio credentials and test emergency SMS delivery to non-Chaufr contacts.
 
-## 9. Testing
-- [x] API/fare test workflow passes at last recorded baseline commit 9786e791a0becccf21b818c81653dd4110e72d2a (rerun required after current map changes).
-- [x] Passenger and driver Android debug builds passed at baseline af5c851; app source unchanged since.
-- [ ] Run latest CI checks on commit 9786e791 after the migration-test formatting fix.
-- [ ] End-to-end passenger-to-driver testing with deployed API and PostgreSQL.
-- [ ] Security, concurrency, cancellation, refund and failure-path testing.
-- [ ] Physical Android device acceptance testing.
+## 9. Automated verification
+- [x] On commit `6408e66b213c5a4ffbab918b63bc299c002abe39`, API tests/Docker run 47060359733 passed.
+- [x] Fare-engine workflow 47060359734 passed on that commit.
+- [x] Passenger and driver Android debug builds 47060359736 passed; artifact 15696822328 is available.
+- [x] CodeQL run 47060359741 completed successfully for Java/Kotlin and JavaScript.
+- [ ] Review any remaining CodeQL security alerts as part of release review; a successful workflow is not a claim of zero alerts.
+- [ ] Complete end-to-end passenger-to-driver staging tests, concurrency/failure-path tests and physical Android acceptance.
 
 ## 10. Release preparation
-- [x] Fresh debug APKs generated for UI review.
-- [ ] Deploy staging API and database; configure OpenStreetMap routing and Firebase.
-- [ ] Configure protected Android signing key and produce signed release APKs/AABs.
-- [ ] Final privacy/legal/security review and launch approval.
-- [ ] Confirm owner recovery procedure and incident contacts.
+- [x] Environment-backed Android release-signing configuration added.
+- [x] Manual/tag-triggered signed-release workflow added; payments are forced off in this workflow.
+- [ ] Owner generates and securely stores private keystore and configures the four protected GitHub Actions secrets required by the workflow.
+- [ ] Build, install and verify signed passenger and driver release APKs.
+- [ ] Complete privacy/legal/security review, monitoring, incident contacts and launch approval.
 
-## 11. Payment gateway — last
-- [x] Keep Android checkout/activation UI disabled by default.
-- [ ] Only after core acceptance: configure Paystack test credentials and webhooks.
-- [ ] Test checkout, verified webhooks, refunds, transfers, reconciliation and payout approval.
-- [ ] Enable `chaufrPaymentsEnabled=true` only after final approval.
-
-Never set `CHAUFR_TEST_BYPASS_ACTIVATION=true` outside `NODE_ENV=development`; never enable it in production. Approved fares, commissions, rewards and matching rules must remain unchanged.
+## 11. Payments — last
+- [x] Android checkout/activation UI disabled by default.
+- [ ] After core acceptance, configure Paystack sandbox and test checkout, signed webhooks, idempotency, refunds, transfers and reconciliation.
+- [ ] Obtain explicit owner approval before production credentials or live payment enablement.
+- Never set `CHAUFR_TEST_BYPASS_ACTIVATION=true` outside `NODE_ENV=development`; never enable it in production.
 
 ## 12. Operations and privacy
-- [x] Staging acceptance test matrix drafted.
-- [x] CodeQL workflow and weekly Dependabot configuration added.
-- [x] Incident response runbook drafted: [incident-response-runbook.md](incident-response-runbook.md).
-- [x] Privacy and data-retention checklist drafted: [privacy-retention-checklist.md](privacy-retention-checklist.md).
-- [ ] Owner review and legal/privacy approval; establish retention periods, incident contacts and request workflow.
+- [x] Staging acceptance matrix, incident-response runbook and privacy/data-retention checklist drafted.
+- [x] CodeQL workflow and Dependabot configuration added.
+- [ ] Owner/legal review of POPIA notice, consent, retention, data-subject requests and incident response.
 - [ ] Verify backups, restore drill, monitoring, alert thresholds and access audit trail.
+- [ ] Approve a compliant, scalable OpenStreetMap tile/geocoding/routing hosting plan; public community endpoints are not unlimited production infrastructure.
+
+## Release decision
+
+PR #2 remains a draft and unmerged. Do not merge, deploy production, or activate payment processing until owner review and the acceptance gates above are complete. Preserve approved fares, R30 daily activation, 12% standard commission, 5% reward-ride commission, 50% reward-ride payout rule and matching behavior.
