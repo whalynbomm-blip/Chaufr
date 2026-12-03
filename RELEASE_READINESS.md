@@ -3,7 +3,7 @@
 Last reviewed: 3 December 2026  
 Working branch: `feature/mobile-backend-account-fare-fixes`  
 Integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2)  
-Latest fully CI-verified branch head: `aef6d68ee5eb19a0d550f46d77bcaadd8eeabaf8`. Newer commits are under verification; PR #2 remains draft.
+Latest fully CI-verified branch head: `aef6d68ee5eb19a0d550f46d77bcaadd8eeabaf8`. Newer commits are under verification; latest code head `7102f7f4773fc5ae94888deb26c3c3decd5d3569`; PR #2 remains draft.
 
 This document distinguishes repository implementation, automated verification, account configuration and physical-device acceptance. A green CI run is not proof that a complete ride has been tested.
 
@@ -24,7 +24,7 @@ The following newer commits contain additional backend lifecycle fixes and a pas
 - `b3f5a0a19ff9ea01243247af403536f3dbef34e3`: a post-commit passenger-notification lookup failure no longer makes a successfully started trip return an API error.
 - `ccd54b7187903774c9322fb9e7d5bd4e49c41e9f`: passenger fare explanation corrected to identify OpenStreetMap road-route estimates, not Google Maps or live-traffic routing.
 
-Latest observed checks for `ccd54b7187903774c9322fb9e7d5bd4e49c41e9f`: Android build [run 47170983562](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170983562) was in progress; fare tests [run 47170983534](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170983534) were in progress; CodeQL [run 47170983532](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170983532) was pending. API tests and Docker build passed on immediately preceding commit `b3f5a0a` in [run 47170704455](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170704455). Recheck workflows after documentation changes; do not infer green status from the older fully verified head.
+Latest observed checks: API tests and Docker [run 47171661067](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171661067) queued for code head `7102f7f`; fare-engine tests [run 47171188957](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171188957) passed; Android debug build retry [run 47171189029](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171189029) was still running at last check on Android source head `07cd7ca`; CodeQL [run 47171661152](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171661152) pending. The latest code-only API commit `7102f7f` adds an owner-verification regression test: a driver cannot be verified until both licence and selfie evidence are approved. Recheck workflows after documentation changes; do not infer green status from the older fully verified head.
 
 ## Repository implementation
 
