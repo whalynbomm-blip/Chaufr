@@ -3,22 +3,21 @@
 Last reviewed: 3 December 2026  
 Working branch: `feature/mobile-backend-account-fare-fixes`  
 Integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2)  
-Latest verified commit: `8e62337dd7fbe59bfcfb92764d1341923a548171`
+Latest branch head: `3c18a692c16f59180fb66144356f55e78d481d94` (documentation refresh; PR #2 remains draft)
 
 This document distinguishes repository implementation, automated verification, account configuration and physical-device acceptance. A green CI run is not proof that a complete ride has been tested.
 
 ## Latest automated verification
 
-All four GitHub Actions workflows completed successfully on commit `8e62337dd7fbe59bfcfb92764d1341923a548171`:
+The latest workflow batch ran against branch head `3c18a692c16f59180fb66144356f55e78d481d94`:
 
-- [x] API tests and Docker image — run [47061085704](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47060359733).
-- [x] Fare-engine tests — run [47061085765](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47060359734).
-- [x] Passenger and driver Android debug builds — run [47061085707](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47060359736).
-- [x] CodeQL Java/Kotlin and JavaScript analysis — run [47061085640](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47060359741).
+- [x] API unit tests and Docker image — PR run [47062684500](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47062684500), passed.
+- [x] Fare-engine and PostgreSQL integration tests — PR run [47062684182](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47062684182), passed.
+- [x] Passenger and driver Android debug builds — run [47062684165](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47062684165), passed; both APKs uploaded in artifact `15698775924` (expires 3 March 2027). These are debug review builds, not production-signed releases.
+- [x] CodeQL JavaScript analysis — PR run [47062684003](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47062684003), passed.
+- [ ] CodeQL Java/Kotlin analysis — Android build stage passed; SARIF analysis and artifact upload were still running at the last check. Do not mark the full CodeQL workflow complete yet.
 
-Latest debug APK artifact: [chaufr-android-debug-apks](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47061085707) (artifact ID `15696233513`, expires 3 March 2027). These are debug review builds, not production-signed releases.
-
-CodeQL Java/Kotlin and JavaScript jobs completed successfully. The latest SARIF artifacts are retained as artifacts `15697478039` and `15697248911`. Two Android missing-certificate-pinning recommendations remain on the public Nominatim address/route lookup calls; the related PR review threads are outdated but unresolved. The calls use HTTPS with Android's standard CA and hostname validation and do not use trust-all TLS. Hardcoded pins are intentionally not used for public endpoints with rotating certificates. Keep these findings documented and re-review them before release; a successful CodeQL workflow does not mean zero alerts.
+The prior complete CodeQL review on code commit `8e62337dd7fbe59bfcfb92764d1341923a548171` passed both language jobs. Two Android missing-certificate-pinning recommendations remain on public Nominatim address/route lookup calls; related PR review threads are outdated but unresolved. Calls use HTTPS with Android's standard CA and hostname validation, without trust-all TLS. Hardcoded pins are intentionally not used for public endpoints with rotating certificates. Keep findings documented and re-review before release; workflow success does not mean zero alerts.
 
 ## Repository implementation
 
