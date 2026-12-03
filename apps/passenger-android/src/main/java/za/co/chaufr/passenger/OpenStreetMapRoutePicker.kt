@@ -232,7 +232,7 @@ private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Di
 }
 
 private suspend fun reverseGeocode(latitude: Double, longitude: Double): String = withContext(Dispatchers.IO) {
-    val connection = URL("https://nominatim.openstreetmap.org/reverse?lat=$latitude&lon=$longitude&format=jsonv2").openConnection() as HttpURLConnection
+    val connection = URL("https://nominatim.openstreetmap.org/reverse?lat=$latitude&lon=$longitude&format=jsonv2").openConnection() as HttpsURLConnection
     connection.connectTimeout = 8000
     connection.readTimeout = 10000
     connection.setRequestProperty("User-Agent", "ChaufrAndroid/1.0 (openstreetmap address search)")
