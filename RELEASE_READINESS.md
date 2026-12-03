@@ -3,19 +3,19 @@
 Last reviewed: 3 December 2026  
 Working branch: `feature/mobile-backend-account-fare-fixes`  
 Integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2)  
-Latest fully CI-verified branch head: `6b87de43074d2c247a88c039fe8fddc7d07e6128`. PR #2 remains draft.
+Latest fully CI-verified branch head: `aef6d68ee5eb19a0d550f46d77bcaadd8eeabaf8`. PR #2 remains draft.
 
 This document distinguishes repository implementation, automated verification, account configuration and physical-device acceptance. A green CI run is not proof that a complete ride has been tested.
 
 ## Latest automated verification
 
-All four PR workflows completed successfully on current branch head `6b87de43074d2c247a88c039fe8fddc7d07e6128`:
-- [x] API unit tests and Docker image — [run 47064266449](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266449).
-- [x] Fare-engine and PostgreSQL integration — [run 47064266437](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266437).
-- [x] Passenger and driver Android debug builds — [run 47064266512](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266512); artifact `15697902459` (expires 3 March 2027); SHA-256 `f94ccb17d550982d93309416dc696b9ab3239f7b7155c24ff24ecac290e5c67b`.
-- [x] CodeQL Java/Kotlin and JavaScript — [run 47064266836](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266836); both analysis jobs and GitHub Security uploads succeeded.
+All four PR workflows completed successfully on current branch head `aef6d68ee5eb19a0d550f46d77bcaadd8eeabaf8`:
+- [x] API unit tests and Docker image — [run 47168522731](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47168522731).
+- [x] Fare-engine tests — [run 47168522880](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47168522880).
+- [x] Passenger and driver Android debug builds — [run 47168522746](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47168522746); artifact `15755944551` (expires 3 March 2027); SHA-256 `8807ef0cfb18db003d5c2ba8240091ec6d1a5cfbd04c5d654e3d8ade5656f715`.
+- [x] CodeQL Java/Kotlin and JavaScript — [run 47168522991](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47168522991); both analysis jobs succeeded.
 
-These are debug review builds, not production-signed releases. The CodeQL workflow completed successfully, but two Android missing-certificate-pinning review threads remain unresolved (both outdated) on public Nominatim calls. The calls use HTTPS with Android standard CA and hostname validation, without trust-all TLS. Hardcoded pins are intentionally avoided for public endpoints with rotating certificates. Re-review before release; a successful CodeQL run is not a claim of zero alerts. A separate older cryptographic-randomness review thread is resolved.
+These are debug review builds, not production-signed releases. CodeQL workflow success does not prove zero alerts; the two Android missing-certificate-pinning review threads on public Nominatim calls remain documented for release review. Standard HTTPS CA and hostname validation are retained; hardcoded pins are avoided for the public endpoint because certificate rotation could break lookup.
 
 ## Repository implementation
 
