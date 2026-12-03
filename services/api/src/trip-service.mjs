@@ -687,13 +687,8 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
           "AND status = 'pending' AND expires_at > now() FOR UPDATE",
           [tripId, driver.id],
         );
-        const offerHistory = await client.query(
-          "SELECT 1 FROM trip_offers WHERE trip_id = $1 LIMIT 1",
-          [tripId],
-        );
         if (!trip || !["requested", "offered"].includes(trip.status) ||
-            new Date(trip.quote_expires_at) <= new Date() ||
-            (offerHistory.rowCount > 0 && !offer.rowCount)) {
+            new Date(trip.quote_expires_at) <= new Date() || !offer.rowCount) {
           throw new AuthError("This trip is no longer available", 409);
         }
         const vehicle = await client.query(
