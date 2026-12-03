@@ -746,17 +746,29 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
     async markDriverArrived(driver, tripId) {
       requireRole(driver, "driver");
       if (typeof tripId !== "string" || !/^[0-9a-f-]{36}$/i.test(tripId)) throw new AuthError("Trip ID is invalid");
-      const result = await pool.query(
-        "UPDATE trips SET status = 'driver_arriving' WHERE id = $1 AND driver_user_id = $2 AND status = 'accepted' RETURNING id, passenger_user_id, pickup_label",
-        [tripId, driver.id],
-      );
-      if (!result.rowCount) throw new AuthError("Only the assigned driver can mark an accepted trip as arrived at pickup", 409);
-      await pool.query(
-        "INSERT INTO trip_events (trip_id, actor_user_id, event_type) VALUES ($1, $2, 'driver_arrived_at_pickup')",
-        [tripId, driver.id],
-      );
-      await notify(result.rows[0].passenger_user_id, "Your Chaufr driver has arrived", "Your driver is waiting at the pickup location.", { type: "driver_arrived", tripId });
-      return { tripId, status: "driver_arriving", pickupLabel: result.rows[0].pickup_label };
+      const client = await pool.connect();
+      let trip;
+      try {
+        await client.query("BEGIN");
+        const result = await client.query(
+          "UPDATE trips SET status = 'driver_arriving' WHERE id = $1 AND driver_user_id = $2 AND status = 'accepted' RETURNING id, passenger_user_id, pickup_label",
+          [tripId, driver.id],
+        );
+        if (!result.rowCount) throw new AuthError("Only the assigned driver can mark an accepted trip as arrived at pickup", 409);
+        trip = result.rows[0];
+        await client.query(
+          "INSERT INTO trip_events (trip_id, actor_user_id, event_type) VALUES ($1, $2, 'driver_arrived_at_pickup')",
+          [tripId, driver.id],
+        );
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+      await notify(trip.passenger_user_id, "Your Chaufr driver has arrived", "Your driver is waiting at the pickup location.", { type: "driver_arrived", tripId });
+      return { tripId, status: "driver_arriving", pickupLabel: trip.pickup_label };
     },
 
     async cancelAcceptedTrip(driver, tripId, reason = "driver_unavailable") {
