@@ -175,3 +175,27 @@ test("owner processing payout reconciliation queue is private and converts cents
   assert.equal(result.payouts[0].amount, 125.5);
   assert.equal(result.payouts[0].status, "processing");
 });
+
+
+test("owner cannot verify a driver until both licence and selfie evidence are approved", async () => {
+  const statements = [];
+  const client = {
+    async query(sql, params = []) {
+      statements.push({ sql: String(sql), params });
+      if (String(sql).includes("SELECT (SELECT status FROM driver_verification_documents")) {
+        return { rows: [{ licence_status: "approved", selfie_status: "pending" }] };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release() {},
+  };
+  const service = createOwnerService({ query: async () => ({ rows: [] }), connect: async () => client }, developmentFareConfig());
+  await assert.rejects(
+    () => service.setDriverVerification({ id: "owner-1", role: "owner" }, "driver-1", "verified"),
+    (error) => error.status === 409 && /licence and matching driver selfie/.test(error.message),
+  );
+  assert.ok(statements.some((entry) => entry.sql === "BEGIN"));
+  assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  assert.equal(statements.some((entry) => entry.sql.includes("UPDATE driver_profiles")), false);
+  assert.equal(statements.some((entry) => entry.sql.includes("INSERT INTO audit_events")), false);
+});
