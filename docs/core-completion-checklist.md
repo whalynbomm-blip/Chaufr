@@ -66,7 +66,7 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [ ] Finish account recovery and phone/email ownership verification.
 - [ ] Add shared/distributed rate limiting, production monitoring and stronger operational abuse controls.
 - [ ] Verify migration ledger consistency, backup/restore strategy and a restore drill.
-- [ ] Recheck current Render staging health, API/database connectivity and private environment configuration before device acceptance.
+- [ ] Confirm the Render staging service exists, deploys from the configured branch and reports `/health` with database connected. This has not been verified in the current GitHub-only work.
 
 ## 8. Notifications
 - [x] FCM device registration and trip-notification plumbing.
@@ -75,11 +75,11 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [ ] Configure optional Twilio credentials and test emergency SMS delivery to non-Chaufr contacts.
 
 ## 9. Automated verification
-- [x] API unit tests and Docker image — PR run 47062684500 passed on branch head `3c18a692c16f59180fb66144356f55e78d481d94`.
-- [x] Fare-engine and PostgreSQL integration tests — PR run 47062684182 passed.
-- [x] Passenger and driver Android debug builds — run 47062684165 passed; APK artifact 15698775924 is available until 3 March 2027.
-- [x] CodeQL JavaScript analysis — PR run 47062684003 passed.
-- [ ] CodeQL Java/Kotlin analysis — Android build stage passed; analysis/SARIF upload remained in progress at last check.
+- [x] API unit tests and Docker image — PR run 47063130818 passed on baseline commit `da311aad456962a384872f8879a6909ca4ddbfc6`.
+- [x] Fare-engine and PostgreSQL integration tests — PR run 47063130796 passed.
+- [x] Passenger and driver Android debug builds — run 47063131002 passed; APK artifact 15698216136 is available until 3 March 2027.
+- [x] CodeQL Java/Kotlin and JavaScript — PR run 47063130810 passed; SARIF artifacts 15698596088 and 15697224853 retained.
+- [ ] Re-run CI after Android API URL and staging documentation corrections; the newer commits have not yet been validated.
 - [ ] Two Android missing-certificate-pinning recommendations remain on public Nominatim calls; their PR review threads are outdated but unresolved. Standard HTTPS CA/hostname validation is used without trust-all TLS. Re-review before release; successful workflow completion is not a claim of zero alerts.
 - [ ] Complete end-to-end passenger-to-driver staging tests, concurrency/failure-path tests and physical Android acceptance.
 
