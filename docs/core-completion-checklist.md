@@ -1,6 +1,6 @@
 # Chaufr core completion checklist
 
-Status updated 3 December 2026 on `feature/mobile-backend-account-fare-fixes`. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
+Status updated 3 December 2026 on `feature/mobile-backend-account-fare-fixes` at head `6b87de43074d2c247a88c039fe8fddc7d07e6128`. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
 
 Payment gateway activation is deliberately reserved for the final stage. Android builds default to `chaufrPaymentsEnabled=false`; server payments remain disabled unless separately and explicitly configured.
 
@@ -75,12 +75,11 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [ ] Configure optional Twilio credentials and test emergency SMS delivery to non-Chaufr contacts.
 
 ## 9. Automated verification
-- [x] API unit tests and Docker image — PR run 47063130818 passed on baseline commit `da311aad456962a384872f8879a6909ca4ddbfc6`.
-- [x] Fare-engine and PostgreSQL integration tests — PR run 47063130796 passed.
-- [x] Passenger and driver Android debug builds — run 47063131002 passed; APK artifact 15698216136 is available until 3 March 2027.
-- [x] CodeQL Java/Kotlin and JavaScript — PR run 47063130810 passed; SARIF artifacts 15698596088 and 15697224853 retained.
-- [ ] Re-run CI after Android API URL and staging documentation corrections; the newer commits have not yet been validated.
-- [ ] Two Android missing-certificate-pinning recommendations remain on public Nominatim calls; their PR review threads are outdated but unresolved. Standard HTTPS CA/hostname validation is used without trust-all TLS. Re-review before release; successful workflow completion is not a claim of zero alerts.
+- [x] API unit tests and Docker image — current-head PR run [47064266449](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266449) passed.
+- [x] Fare-engine and PostgreSQL integration tests — current-head PR run [47064266437](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266437) passed.
+- [x] Passenger and driver Android debug builds — current-head run [47064266512](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266512) passed; APK artifact 15697902459 is available until 3 March 2027.
+- [x] CodeQL Java/Kotlin and JavaScript — current-head run [47064266836](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266836) passed; both analysis jobs and GitHub Security uploads succeeded.
+- [ ] Two Android missing-certificate-pinning recommendations remain on public Nominatim calls; their PR review threads are outdated but unresolved. Standard HTTPS CA/hostname validation is used without trust-all TLS. Re-review before release; successful workflow completion is not a claim of zero alerts. An older cryptographic-randomness thread is resolved.
 - [ ] Complete end-to-end passenger-to-driver staging tests, concurrency/failure-path tests and physical Android acceptance.
 
 ## 10. Release preparation
