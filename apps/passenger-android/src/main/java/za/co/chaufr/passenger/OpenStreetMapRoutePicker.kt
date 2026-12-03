@@ -41,7 +41,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.annotations.PolylineOptions
 import java.net.URLEncoder
-import java.net.HttpURLConnection
+import java.io.IOException
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
@@ -214,14 +214,41 @@ fun OpenStreetMapRoutePicker(
     }
 }
 
-private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Dispatchers.IO) {
-    val encoded = URLEncoder.encode(query, "UTF-8")
-    val connection = URL("https://nominatim.openstreetmap.org/search?q=$encoded&format=jsonv2&limit=5&countrycodes=za").openConnection() as HttpsURLConnection
+private const val NOMINATIM_HOST = "nominatim.openstreetmap.org"
+private const val CHAUFR_USER_AGENT = "ChaufrAndroid/0.1.0 (https://github.com/whalynbomm-blip/Chaufr)"
+
+private fun openNominatimConnection(urlValue: String): HttpsURLConnection {
+    val url = URL(urlValue)
+    require(url.protocol == "https" && url.host == NOMINATIM_HOST && url.port in listOf(-1, 443)) {
+        "Address lookup URL is not an approved HTTPS endpoint"
+    }
+    val connection = url.openConnection() as? HttpsURLConnection
+        ?: throw IOException("Address lookup requires HTTPS")
+    connection.instanceFollowRedirects = false
     connection.connectTimeout = 8000
     connection.readTimeout = 10000
-    connection.setRequestProperty("User-Agent", "ChaufrAndroid/1.0 (openstreetmap address search)")
+    connection.requestMethod = "GET"
+    connection.setRequestProperty("User-Agent", CHAUFR_USER_AGENT)
+    connection.setRequestProperty("Accept", "application/json")
+    connection.setRequestProperty("Cache-Control", "no-cache")
+    return connection
+}
+
+private fun readSuccessfulResponse(connection: HttpsURLConnection): String {
+    val status = connection.responseCode
+    if (status !in 200..299) {
+        throw IOException("Address lookup failed with HTTP $status")
+    }
+    return connection.inputStream.bufferedReader().use { it.readText() }
+}
+
+private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Dispatchers.IO) {
+    val encoded = URLEncoder.encode(query, "UTF-8")
+    val connection = openNominatimConnection(
+        "https://$NOMINATIM_HOST/search?q=$encoded&format=jsonv2&limit=5&countrycodes=za"
+    )
     try {
-        val json = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        val json = JSONArray(readSuccessfulResponse(connection))
         (0 until json.length()).mapNotNull { index ->
             val item = json.optJSONObject(index) ?: return@mapNotNull null
             val lat = item.optString("lat").toDoubleOrNull() ?: return@mapNotNull null
@@ -232,12 +259,12 @@ private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Di
 }
 
 private suspend fun reverseGeocode(latitude: Double, longitude: Double): String = withContext(Dispatchers.IO) {
-    val connection = URL("https://nominatim.openstreetmap.org/reverse?lat=$latitude&lon=$longitude&format=jsonv2").openConnection() as HttpsURLConnection
-    connection.connectTimeout = 8000
-    connection.readTimeout = 10000
-    connection.setRequestProperty("User-Agent", "ChaufrAndroid/1.0 (openstreetmap address search)")
+    require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "Invalid map coordinates" }
+    val connection = openNominatimConnection(
+        "https://$NOMINATIM_HOST/reverse?lat=$latitude&lon=$longitude&format=jsonv2"
+    )
     try {
-        val json = org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        val json = org.json.JSONObject(readSuccessfulResponse(connection))
         json.optString("display_name").ifBlank { "Selected map location" }
     } finally { connection.disconnect() }
 }
