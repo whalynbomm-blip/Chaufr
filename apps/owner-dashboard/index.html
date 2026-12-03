@@ -96,13 +96,13 @@
   <div class="tablewrap"><table><thead><tr><th>Date</th><th>Account</th><th>Entry</th><th>Trip / Intent</th><th>Amount</th><th>Reference</th><th>Payment status</th></tr></thead><tbody id="ledgerBody"></tbody></table></div>
   <div id="ledgerStatus" class="status" role="status"></div>
 </div>
-</section>
-</main>
 <div class="panel">
   <div class="row"><div><h2>Passenger & driver support inbox</h2><p class="muted">Review user support requests, reply, and update ticket status.</p></div><button id="refreshSupport" class="btn secondary">Refresh tickets</button></div>
   <div class="tablewrap"><table><thead><tr><th>User</th><th>Category</th><th>Subject / message</th><th>Status</th><th>Reply</th><th>Actions</th></tr></thead><tbody id="supportBody"></tbody></table></div>
   <div id="supportStatus" class="status" role="status"></div>
 </div>
+</section>
+</main>
 <script>
 const $=id=>document.getElementById(id);
 let token=sessionStorage.getItem("chaufr_owner_token")||"";
