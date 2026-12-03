@@ -842,8 +842,12 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
         await client.query("COMMIT");
         const trip = result.rows[0];
         if (pushService) {
-          const passenger = await pool.query("SELECT passenger_user_id FROM trips WHERE id = $1", [tripId]);
-          await notify(passenger.rows[0]?.passenger_user_id, "Your Chaufr trip has started", "Your driver has started the trip.", { type: "trip_started", tripId });
+          try {
+            const passenger = await pool.query("SELECT passenger_user_id FROM trips WHERE id = $1", [tripId]);
+            await notify(passenger.rows[0]?.passenger_user_id, "Your Chaufr trip has started", "Your driver has started the trip.", { type: "trip_started", tripId });
+          } catch {
+            // The trip is already committed; a notification lookup must not turn success into an API failure.
+          }
         }
         return {
           tripId: trip.id,
