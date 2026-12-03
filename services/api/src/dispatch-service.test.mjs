@@ -70,3 +70,49 @@ test("dispatch falls back to nearest eligible driver when OpenStreetMap routing 
   assert.equal(result.distanceKm, 1);
   assert.equal(result.pickupDistanceSource, "straight_line_fallback");
 });
+
+
+test("dispatch refuses an invalid pickup coordinate without opening a database connection", async () => {
+  let connections = 0;
+  const pool = { async connect() { connections += 1; throw new Error("database should not be touched"); } };
+  const result = await offerTripToNextDriver(
+    pool,
+    "trip-1",
+    { latitude: 120, longitude: 18.4 },
+  );
+  assert.deepEqual(result, {
+    status: "waiting_for_driver",
+    reason: "pickup_location_unavailable",
+  });
+  assert.equal(connections, 0);
+});
+
+test("dispatch reuses an existing unexpired pending offer instead of creating a duplicate", async () => {
+  const calls = [];
+  const client = {
+    async query(sql) {
+      const statement = String(sql);
+      calls.push(statement);
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(statement)) return { rows: [], rowCount: 0 };
+      if (statement.includes("FROM trips WHERE id = $1 FOR UPDATE")) {
+        return { rows: [{ id: "trip-1", status: "offered", driver_user_id: null }], rowCount: 1 };
+      }
+      if (statement.includes("UPDATE trip_offers SET status = 'expired'")) return { rows: [], rowCount: 0 };
+      if (statement.includes("SELECT id, driver_user_id, expires_at FROM trip_offers")) {
+        return { rows: [{ id: "offer-existing", driver_user_id: "driver-existing", expires_at: "2026-12-03T12:00:25Z" }], rowCount: 1 };
+      }
+      throw new Error("Unexpected query: " + statement);
+    },
+    release() {},
+  };
+  const pool = { async connect() { return client; } };
+  const result = await offerTripToNextDriver(
+    pool,
+    "trip-1",
+    { latitude: -33.9, longitude: 18.4 },
+  );
+  assert.equal(result.status, "offered");
+  assert.equal(result.driverUserId, "driver-existing");
+  assert.equal(calls.some((statement) => statement.includes("SELECT p.driver_user_id")), false);
+  assert.equal(calls.some((statement) => statement.includes("INSERT INTO trip_offers")), false);
+});
