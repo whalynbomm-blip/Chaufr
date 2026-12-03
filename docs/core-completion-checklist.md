@@ -1,6 +1,6 @@
 # Chaufr core completion checklist
 
-Status updated 3 December 2026 on `feature/mobile-backend-account-fare-fixes` at head `ccd54b7187903774c9322fb9e7d5bd4e49c41e9f`. Newer branch commits have not yet completed all CI checks. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
+Status updated 3 December 2026 on `feature/mobile-backend-account-fare-fixes` at head `7102f7f4773fc5ae94888deb26c3c3decd5d3569`. Newer branch commits have not yet completed all CI checks. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
 
 Payment gateway activation is deliberately reserved for the final stage. Android builds default to `chaufrPaymentsEnabled=false`; server payments remain disabled unless separately and explicitly configured.
 
@@ -75,10 +75,10 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [ ] Configure optional Twilio credentials and test emergency SMS delivery to non-Chaufr contacts.
 
 ## 9. Automated verification
-- [x] API unit tests and Docker image — last passed on immediately preceding commit `b3f5a0a` in PR run [47170704455](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170704455); re-run after the latest code commit if API files change.
-- [ ] Fare-engine tests — latest observed run [47170983534](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170983534) was still running.
-- [ ] Passenger and driver Android debug builds — latest observed run [47170983562](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170983562) was still running. Older debug artifact 15755944551 is from a prior verified commit and is not a build of the latest head.
-- [ ] CodeQL Java/Kotlin and JavaScript — latest observed run [47170983532](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170983532) was pending.
+- [ ] API unit tests and Docker image — latest run [47171661067](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171661067) queued for head `7102f7f`; includes a regression test preventing owner verification until both driver licence and selfie are approved.
+- [x] Fare-engine tests — passed on the latest fare/API code head in PR run [47171188957](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171188957).
+- [ ] Passenger and driver Android debug builds — retry [47171189029](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171189029) was still running at last check. This run includes the latest Android source commit `07cd7ca`; later commit `7102f7f` changes API tests only. Older debug artifact 15755944551 is from a prior verified commit.
+- [ ] CodeQL Java/Kotlin and JavaScript — latest run [47171661152](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171661152) is pending on head `7102f7f`; JavaScript and Java/Kotlin status must both be checked.
 - [ ] Two Android missing-certificate-pinning recommendations remain on public Nominatim calls; standard HTTPS CA/hostname validation is used, with no trust-all TLS. Hardcoded pins are intentionally avoided for the public endpoint because certificate rotation could break address lookup. Keep this as a documented release review item; successful workflow completion is not a claim of zero alerts.
 - [ ] Complete end-to-end passenger-to-driver staging tests, concurrency/failure-path tests and physical Android acceptance.
 
