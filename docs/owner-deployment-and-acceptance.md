@@ -28,7 +28,7 @@ No Google Maps or Google Routes key is required by the current MapLibre implemen
 - API unit and PostgreSQL integration test suite runs in GitHub Actions.
 - CI builds the API Docker image.
 - Android workflow builds passenger and driver debug APKs and uploads a combined artifact.
-- PostgreSQL migrations apply in filename order at API startup under an advisory lock, through migration 0029.
+- PostgreSQL migrations apply in filename order at API startup under an advisory lock, through migration 0031. Migration 0031 revokes direct table privileges from Supabase client roles; the private API database connection remains the application access path.
 - Migration 0028 stops if a driver has multiple active trips; resolve any such records through an authorised review rather than automatic cancellation or reassignment.
 
 ## Manual staging test script — owner must execute
