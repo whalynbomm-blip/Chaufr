@@ -21,7 +21,7 @@ This checklist separates repository work from account setup and physical-device 
 
 ## Automated checks
 
-The latest completed integration-branch run (commit `c9c65e85d77e0edea95befb11b378aa445b56ced`) passed both Android debug builds, API unit tests, Docker image build and fare-engine tests. Both JavaScript and Java/Kotlin CodeQL jobs completed successfully. The retained SARIF reports contained zero JavaScript findings and two Android findings for missing certificate pinning on the passenger app's public Nominatim endpoints. The address lookup has since been explicitly restricted to `HttpsURLConnection`; certificate pinning is intentionally not applied to public OpenStreetMap endpoints because their certificates rotate and pinning could break address search. Android backup is disabled in both apps. New live-map hardening and HTTPS changes are now queued for validation on the latest commit. APKs are debug review builds, not production-signed.
+The latest validated API and fare-engine workflows passed after migration 0031 was made portable to local CI. Android debug builds and CodeQL were previously green on commit `242fdea0710876da037d8a066638c40f4d9cf564`; a newer run for commit `78ab6a7cef9c1b5e64e5ae718d9abbf26f3439a3` was still in progress at last inspection. CodeQL's prior SARIF review recorded two Android findings related to missing certificate pinning on public Nominatim endpoints; the passenger lookup now explicitly uses HTTPS. Pinning is not applied to public OpenStreetMap endpoints because their certificates rotate. A subsequent CodeQL scan is required to confirm current findings. APKs remain debug review builds, not production-signed.
 
 - [x] Previous passenger and driver Android debug builds
 - [x] Passenger and driver Android debug builds passed on commit `c9c65e85d77e0edea95befb11b378aa445b56ced` (run 46991962996)
@@ -31,7 +31,8 @@ The latest completed integration-branch run (commit `c9c65e85d77e0edea95befb11b3
 - [x] Java/Kotlin CodeQL completed; two missing-certificate-pinning alerts on public Nominatim calls were reviewed (run 46991962709; SARIF artifact 15664658783)
 - [x] Both Android manifests disable app data backup
 - [x] Passenger address lookup explicitly uses HTTPS connections
-- [ ] Re-run Android, API/Docker and CodeQL checks after live-map coordinate/progress hardening and HTTPS-only lookup changes (latest commit `8a1876ac35e7718fe4a73ac9282bccdeb4808957`)
+- [x] Re-run API/Docker and fare-engine checks after portable migration 0031 (commit `78ab6a7cef9c1b5e64e5ae718d9abbf26f3439a3`; both passed)
+- [ ] Complete current Android and CodeQL checks on the latest dashboard/signing commits
 - [x] Previous fare-engine and PostgreSQL integration tests
 - [x] Previous CodeQL analysis completed
 - [x] Latest Android builds after offer-map and HTTPS hardening (run 46315117055; commit 4c644c8e8676c341ced7a9f86f38d2a7b03225f2)
@@ -44,7 +45,7 @@ Latest completed APK artifact before the current map/HTTPS hardening: [Download 
 
 - [x] Deploy the API to the Render staging service; `/health` returned `status: ok`.
 - [x] Confirm the staging API can connect to the Supabase PostgreSQL database (`database: connected`).
-- [ ] Verify the applied migration ledger against migrations 0001–0030 before further schema changes.
+- [ ] [x] Applied migrations through 0031 to the connected Supabase staging database; confirmed zero remaining table grants to `anon`, `authenticated` or `PUBLIC` in `public`.
 - [ ] Configure server encryption, session, SMS and other required secrets in the hosting provider; never put secrets in Git or chat.
 - [x] Configure Android builds to default to the live staging HTTPS API URL when `CHAUFR_API_BASE_URL` is not set; the secret can override it for other environments.
 - [ ] Configure Firebase/FCM and SMS provider credentials; test delivery and permission/opt-out behavior.
@@ -88,3 +89,9 @@ Latest completed APK artifact before the current map/HTTPS hardening: [Download 
 ## Release decision
 
 Do not merge this draft PR, deploy production, or activate payment flows until the owner has reviewed the remaining gates and explicitly approved the release stage.
+
+
+## Latest repository follow-up — 3 December 2026
+- Owner support inbox is now contained within the authenticated dashboard area rather than being rendered outside the dashboard section.
+- Both Android Gradle projects now support environment-backed release signing; workflow `.github/workflows/android-signed-release.yml` builds signed passenger and driver release APKs on manual dispatch or a `v*` tag, with payments forced off. The workflow requires a private keystore and four GitHub Actions secrets: `CHAUFR_ANDROID_KEYSTORE_BASE64`, `CHAUFR_ANDROID_KEYSTORE_PASSWORD`, `CHAUFR_ANDROID_KEY_ALIAS`, and `CHAUFR_ANDROID_KEY_PASSWORD`. Never commit the keystore or passwords.
+- PR #2 remains a draft and unmerged. No production payment enablement or live payout was performed.
