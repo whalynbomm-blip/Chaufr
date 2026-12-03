@@ -3,7 +3,7 @@
 Last reviewed: 3 December 2026  
 Working branch: `feature/mobile-backend-account-fare-fixes`  
 Integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2)  
-Latest fully CI-verified branch head: `aef6d68ee5eb19a0d550f46d77bcaadd8eeabaf8`. PR #2 remains draft.
+Latest fully CI-verified branch head: `aef6d68ee5eb19a0d550f46d77bcaadd8eeabaf8`. Newer commits are under verification; PR #2 remains draft.
 
 This document distinguishes repository implementation, automated verification, account configuration and physical-device acceptance. A green CI run is not proof that a complete ride has been tested.
 
@@ -16,6 +16,15 @@ All four PR workflows completed successfully on current branch head `aef6d68ee5e
 - [x] CodeQL Java/Kotlin and JavaScript — [run 47168522991](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47168522991); both analysis jobs succeeded.
 
 These are debug review builds, not production-signed releases. CodeQL workflow success does not prove zero alerts; the two Android missing-certificate-pinning review threads on public Nominatim calls remain documented for release review. Standard HTTPS CA and hostname validation are retained; hardcoded pins are avoided for the public endpoint because certificate rotation could break lookup.
+
+## Verification of newer branch commits
+
+The following newer commits contain additional backend lifecycle fixes and a passenger UI correction. They are not yet fully CI-verified:
+- `caaeadeecf8bc7d2084ac0171e92399fd6e7dd64`: driver-arrival status and audit event committed atomically.
+- `b3f5a0a19ff9ea01243247af403536f3dbef34e3`: a post-commit passenger-notification lookup failure no longer makes a successfully started trip return an API error.
+- `ccd54b7187903774c9322fb9e7d5bd4e49c41e9f`: passenger fare explanation corrected to identify OpenStreetMap road-route estimates, not Google Maps or live-traffic routing.
+
+Latest observed checks for `ccd54b7187903774c9322fb9e7d5bd4e49c41e9f`: Android build [run 47170983562](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170983562) was in progress; fare tests [run 47170983534](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170983534) were in progress; CodeQL [run 47170983532](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170983532) was pending. API tests and Docker build passed on immediately preceding commit `b3f5a0a` in [run 47170704455](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47170704455). Recheck workflows after documentation changes; do not infer green status from the older fully verified head.
 
 ## Repository implementation
 
@@ -69,7 +78,7 @@ Never paste private credentials or signing material into chat, source files or c
 
 ## Mapping and operational limitations
 
-MapLibre is the mobile map renderer; OpenStreetMap provides map data; Nominatim is used for address lookup; OSRM supplies road-route estimates. Public community endpoints have fair-use policies and are not guaranteed unlimited production infrastructure. Before scaling, choose a compliant hosted service or self-host tiles, geocoding and routing. OSRM duration is not live-traffic data. ETA must not be represented as traffic-perfect.
+MapLibre is the mobile map renderer; OpenStreetMap provides map data; Nominatim is used for address lookup; OSRM supplies road-route estimates. Public community endpoints have fair-use policies and are not guaranteed unlimited production infrastructure. Before scaling, choose a compliant hosted service or self-host tiles, geocoding and routing. OSRM duration is not live-traffic data. The current route estimate must not be described as live-traffic-aware or traffic-perfect.
 
 SOS records events and can alert configured contacts; it does not dispatch emergency services. Manual document review is not authoritative identity or licence verification.
 
