@@ -510,6 +510,8 @@ test("assigned driver offers include only the stored verified route geometry for
           vehicle_category: "standard",
           pickup_distance_km: "2.4",
           pickup_distance_source: "openstreetmap_road_route",
+          pickup_straight_line_distance_km: "1.8",
+          pickup_eta_minutes: 4,
         }] };
       }
       if (sql.includes("FROM driver_advantage_settings")) {
@@ -524,6 +526,10 @@ test("assigned driver offers include only the stored verified route geometry for
   const result = await service.listAvailableTrips({ id: "123e4567-e89b-12d3-a456-426614174001", role: "driver" });
 
   assert.equal(result.trips.length, 1);
+  assert.equal(result.trips[0].pickupDistanceKm, 2.4);
+  assert.equal(result.trips[0].pickupDistanceSource, "openstreetmap_road_route");
+  assert.equal(result.trips[0].pickupStraightLineDistanceKm, 1.8);
+  assert.equal(result.trips[0].pickupEtaMinutes, 4);
   assert.deepEqual(result.trips[0].route, {
     encodedPolyline: offerRoute.encodedPolyline,
     pickup: offerRoute.pickup,
