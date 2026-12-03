@@ -577,3 +577,55 @@ test("a driver cannot accept a trip without their own active unexpired offer", a
     else process.env.CHAUFR_TEST_BYPASS_ACTIVATION = previousBypass;
   }
 });
+
+
+test("passenger trip status does not expose driver GPS after a trip has ended", async () => {
+  let routeCalls = 0;
+  const pool = {
+    connect: async () => { throw new Error("connect should not be used"); },
+    query: async () => ({
+      rows: [{
+        id: "123e4567-e89b-12d3-a456-426614174000",
+        status: "completed",
+        pickup_label: "Pinelands",
+        destination_label: "Cape Town CBD",
+        quoted_total: "100.00",
+        passenger_payable: "100.00",
+        distance_km: "8.5",
+        duration_minutes: "22",
+        requested_at: new Date().toISOString(),
+        accepted_at: new Date().toISOString(),
+        started_at: new Date().toISOString(),
+        completed_at: new Date().toISOString(),
+        encoded_polyline: "encoded",
+        pickup_location: { latitude: -33.93, longitude: 18.51 },
+        destination_location: { latitude: -33.92, longitude: 18.42 },
+        driver_user_id: "driver-1",
+        driver_name: "Test Driver",
+        driver_rating: "4.9",
+        vehicle_make: "Ford",
+        vehicle_model: "Figo",
+        vehicle_category: "standard",
+        driver_latitude: -33.925,
+        driver_longitude: 18.48,
+        location_accuracy_m: "8",
+        last_seen_at: new Date().toISOString(),
+      }],
+    }),
+  };
+  const routesService = {
+    async computeRoute() {
+      routeCalls += 1;
+      throw new Error("route estimate must not run after trip completion");
+    },
+  };
+  const service = createTripService(pool, { dailyActivationFee: 30 }, routesService);
+  const result = await service.getPassengerTripStatus(
+    { id: "passenger-1", role: "passenger" },
+    "123e4567-e89b-12d3-a456-426614174000",
+  );
+  assert.equal(result.status, "completed");
+  assert.equal(result.driver.userId, "driver-1");
+  assert.equal(result.driver.location, null);
+  assert.equal(routeCalls, 0);
+});
