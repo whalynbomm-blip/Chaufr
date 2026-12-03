@@ -46,7 +46,7 @@ These checks must be performed on physical Android devices after installing APKs
 
 - Use a test route with a known encoded route polyline.
 - Confirm GPS-distance progress increases as the vehicle follows the route.
-- Confirm remaining route distance decreases and the traffic-aware ETA refreshes no more frequently than once per minute per trip.
+- Confirm remaining route distance decreases and the live road-route estimate refreshes no more frequently than once per minute per trip. The current OSRM estimate is not live-traffic data; do not describe it as traffic-aware.
 - Compare the displayed ETA against Google Maps and record the difference; do not use a test result as a promise of exact arrival time.
 - Test loss of GPS and stale location: the app must clearly label the last location as stale rather than implying it is live.
 
