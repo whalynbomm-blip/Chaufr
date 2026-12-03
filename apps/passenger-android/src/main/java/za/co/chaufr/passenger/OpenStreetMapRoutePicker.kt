@@ -253,7 +253,9 @@ private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Di
             val item = json.optJSONObject(index) ?: return@mapNotNull null
             val lat = item.optString("lat").toDoubleOrNull() ?: return@mapNotNull null
             val lon = item.optString("lon").toDoubleOrNull() ?: return@mapNotNull null
-            OSMPlace(item.optString("display_name"), ChaufrLatLng(lat, lon))
+            if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
+            val label = item.optString("display_name").trim().ifBlank { "Selected map location" }
+            OSMPlace(label, ChaufrLatLng(lat, lon))
         }
     } finally { connection.disconnect() }
 }
