@@ -582,7 +582,13 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
         " ORDER BY e.created_at DESC LIMIT 1) AS pickup_distance_km, " +
         "(SELECT e.details->>'pickupDistanceSource' FROM trip_events e " +
         " WHERE e.trip_id=t.id AND e.event_type='dispatch_offered' AND e.details->>'driverUserId'=$1::text " +
-        " ORDER BY e.created_at DESC LIMIT 1) AS pickup_distance_source " +
+        " ORDER BY e.created_at DESC LIMIT 1) AS pickup_distance_source, " +
+        "(SELECT NULLIF(e.details->>'straightLineDistanceKm','')::numeric FROM trip_events e " +
+        " WHERE e.trip_id=t.id AND e.event_type='dispatch_offered' AND e.details->>'driverUserId'=$1::text " +
+        " ORDER BY e.created_at DESC LIMIT 1) AS pickup_straight_line_distance_km, " +
+        "(SELECT NULLIF(e.details->>'pickupEtaMinutes','')::integer FROM trip_events e " +
+        " WHERE e.trip_id=t.id AND e.event_type='dispatch_offered' AND e.details->>'driverUserId'=$1::text " +
+        " ORDER BY e.created_at DESC LIMIT 1) AS pickup_eta_minutes " +
         "FROM trips t JOIN trip_offers o ON o.trip_id = t.id LEFT JOIN scheduled_rides sr ON sr.trip_id=t.id " +
         "WHERE t.status = 'requested' AND t.driver_user_id IS NULL " +
         "AND o.driver_user_id = $1::uuid AND o.status = 'pending' AND o.expires_at > now() " +
@@ -638,6 +644,8 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
             estimatedNetEarnings: estimatedNet,
             pickupDistanceKm: row.pickup_distance_km == null ? null : Number(row.pickup_distance_km),
             pickupDistanceSource: row.pickup_distance_source ?? "not_available",
+            pickupStraightLineDistanceKm: row.pickup_straight_line_distance_km == null ? null : Number(row.pickup_straight_line_distance_km),
+            pickupEtaMinutes: row.pickup_eta_minutes == null ? null : Number(row.pickup_eta_minutes),
             minimumNetPerTrip: Number(settings.minimum_net_per_trip ?? 0),
             vehicleCategory: row.vehicle_category,
             scheduledFor: row.scheduled_for ?? null,
