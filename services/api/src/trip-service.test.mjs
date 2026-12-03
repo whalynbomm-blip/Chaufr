@@ -262,7 +262,7 @@ test("accepting a second active trip returns a conflict instead of an internal e
         driver_earnings: "88", quote_expires_at: new Date(Date.now() + 60_000),
         vehicle_category: "standard",
       }] };
-      if (query.includes("FROM trip_offers")) return { rowCount: 0, rows: [] };
+      if (query.includes("FROM trip_offers")) return { rowCount: 1, rows: [{ id: "offer-1" }] };
       if (query.includes("FROM vehicles")) return { rowCount: 1, rows: [{ id: "vehicle-1" }] };
       if (query.includes("UPDATE trips SET status = 'accepted'")) {
         const error = new Error("duplicate key value violates unique constraint");
@@ -535,4 +535,45 @@ test("assigned driver offers include only the stored verified route geometry for
     pickup: offerRoute.pickup,
     destination: offerRoute.destination,
   });
+});
+
+
+test("a driver cannot accept a trip without their own active unexpired offer", async () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousBypass = process.env.CHAUFR_TEST_BYPASS_ACTIVATION;
+  process.env.NODE_ENV = "production";
+  delete process.env.CHAUFR_TEST_BYPASS_ACTIVATION;
+  const statements = [];
+  const client = {
+    async query(sql) {
+      const query = String(sql);
+      statements.push(query);
+      if (["BEGIN", "ROLLBACK", "COMMIT"].includes(query)) return { rowCount: 0, rows: [] };
+      if (query.includes("FROM driver_daily_activations")) return { rowCount: 1, rows: [{ id: "activation-1" }] };
+      if (query.includes("FROM driver_profiles dp")) return { rowCount: 1, rows: [{ verification_status: "verified", is_online: true }] };
+      if (query.includes("FROM trips WHERE id = $1 FOR UPDATE")) return { rowCount: 1, rows: [{
+        id: "123e4567-e89b-12d3-a456-426614174000",
+        passenger_user_id: "passenger-1",
+        status: "requested",
+        quote_expires_at: new Date(Date.now() + 60_000),
+        vehicle_category: "standard",
+      }] };
+      if (query.includes("FROM trip_offers")) return { rowCount: 0, rows: [] };
+      throw new Error("Acceptance must stop before vehicle lookup without an active offer");
+    },
+    release() {},
+  };
+  try {
+    const service = createTripService({ connect: async () => client, query: async () => ({ rows: [] }) }, { dailyActivationFee: 30 });
+    await assert.rejects(
+      service.acceptTrip({ id: "driver-1", role: "driver" }, "123e4567-e89b-12d3-a456-426614174000"),
+      (error) => error.status === 409 && /no longer available/i.test(error.message),
+    );
+    assert.ok(!statements.some((query) => query.includes("FROM vehicles")));
+  } finally {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+    if (previousBypass === undefined) delete process.env.CHAUFR_TEST_BYPASS_ACTIVATION;
+    else process.env.CHAUFR_TEST_BYPASS_ACTIVATION = previousBypass;
+  }
 });
