@@ -209,7 +209,7 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
     );
     await client.query(
       "INSERT INTO trip_events (trip_id, event_type, details) VALUES ($1, 'dispatch_offered', $2::jsonb)",
-      [tripId, JSON.stringify({ serviceTier: tier, driverUserId: offer.rows[0].driver_user_id, distanceKm: selectedCandidate.distance_km, etaSeconds: selectedCandidate.eta_seconds, estimatedNetZar: selectedCandidate.estimated_net_zar, fairMatchScore: matchDetails?.score, fairMatchComponents: matchDetails?.components, rankingMethod, expiresAt: offer.rows[0].expires_at })],
+      [tripId, JSON.stringify({ serviceTier: tier, driverUserId: offer.rows[0].driver_user_id, distanceKm: selectedCandidate.distance_km, straightLineDistanceKm: selectedCandidate.straight_line_distance_km, pickupDistanceSource: selectedCandidate.pickup_distance_source, etaSeconds: selectedCandidate.eta_seconds, pickupEtaMinutes: Number.isFinite(selectedCandidate.eta_seconds) ? Math.ceil(selectedCandidate.eta_seconds / 60) : null, estimatedNetZar: selectedCandidate.estimated_net_zar, fairMatchScore: matchDetails?.score, fairMatchComponents: matchDetails?.components, rankingMethod, expiresAt: offer.rows[0].expires_at })],
     );
     await client.query("COMMIT");
     return {
