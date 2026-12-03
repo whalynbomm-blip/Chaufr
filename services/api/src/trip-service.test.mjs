@@ -179,26 +179,31 @@ test("passenger trip status returns a cached OpenStreetMap road-route ETA from t
 });
 
 
-test("driver arrival advances an accepted trip and notifies the passenger", async () => {
+test("driver arrival and its audit event commit atomically before notifying the passenger", async () => {
   const events = [];
   const notifications = [];
-  const pool = {
-    connect: async () => { throw new Error("connect should not be used"); },
-    query: async (sql, params = []) => {
+  const client = {
+    async query(sql, params = []) {
       events.push({ sql: String(sql), params });
+      if (String(sql) === "BEGIN" || String(sql) === "COMMIT" || String(sql) === "ROLLBACK") return { rowCount: 0, rows: [] };
       if (String(sql).startsWith("UPDATE trips SET status = 'driver_arriving'")) {
         return { rowCount: 1, rows: [{ id: "123e4567-e89b-12d3-a456-426614174000", passenger_user_id: "passenger-1", pickup_label: "Pinelands" }] };
       }
-      return { rowCount: 1, rows: [] };
+      if (String(sql).includes("driver_arrived_at_pickup")) return { rowCount: 1, rows: [] };
+      throw new Error("Unexpected query: " + sql);
     },
+    release() {},
   };
+  const pool = { connect: async () => client, query: async () => { throw new Error("pool query should not be used"); } };
   const service = createTripService(pool, { dailyActivationFee: 30 }, null, {
     async sendToUser(userId, payload) { notifications.push({ userId, payload }); },
   });
   const result = await service.markDriverArrived({ id: "driver-1", role: "driver" }, "123e4567-e89b-12d3-a456-426614174000");
   assert.equal(result.status, "driver_arriving");
   assert.equal(notifications[0].userId, "passenger-1");
-  assert.ok(events.some((event) => event.sql.includes("driver_arrived_at_pickup")));
+  assert.ok(events.some((event) => event.sql === "BEGIN"));
+  assert.ok(events.some((event) => event.sql === "COMMIT"));
+  assert.ok(events.findIndex((event) => event.sql.includes("driver_arrived_at_pickup")) < events.findIndex((event) => event.sql === "COMMIT"));
 });
 
 test("driver can cancel an accepted reward trip before start and reward tickets are released", async () => {
