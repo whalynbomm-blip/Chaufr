@@ -103,6 +103,12 @@ class DriverLocationService : Service(), LocationListener {
 
     override fun onLocationChanged(location: Location) {
         val now = System.currentTimeMillis()
+        // Cached provider fixes can be returned immediately on startup. Never let an
+        // old/future-dated fix refresh server presence or make this driver dispatchable.
+        val fixAgeMillis = now - location.time
+        if (location.time <= 0L || fixAgeMillis > 60_000L || fixAgeMillis < -30_000L) return
+        if (!location.latitude.isFinite() || location.latitude !in -90.0..90.0 ||
+            !location.longitude.isFinite() || location.longitude !in -180.0..180.0) return
         if (now - lastSentAt < 10_000L) return
         lastSentAt = now
         val token = SecureTokenStore.load(this) ?: return
