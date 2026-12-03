@@ -302,7 +302,8 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
       );
       const trip = result.rows[0];
       if (!trip) throw new AuthError("Trip not found", 404);
-      const locationIsRecent = trip.last_seen_at && (Date.now() - new Date(trip.last_seen_at).getTime()) <= 90_000;
+      const locationIsRecent = ["accepted", "driver_arriving", "in_progress"].includes(trip.status) &&
+        trip.last_seen_at && (Date.now() - new Date(trip.last_seen_at).getTime()) <= 90_000;
       const liveTrafficEstimate = locationIsRecent && trip.driver_latitude != null && trip.driver_longitude != null &&
         trip.status === "in_progress"
         ? await getLiveRouteEstimate(trip.id,
