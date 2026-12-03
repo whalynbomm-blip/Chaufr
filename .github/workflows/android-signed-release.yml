@@ -58,7 +58,7 @@ jobs:
           CHAUFR_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.CHAUFR_ANDROID_KEYSTORE_PASSWORD }}
           CHAUFR_ANDROID_KEY_ALIAS: ${{ secrets.CHAUFR_ANDROID_KEY_ALIAS }}
           CHAUFR_ANDROID_KEY_PASSWORD: ${{ secrets.CHAUFR_ANDROID_KEY_PASSWORD }}
-          ORG_GRADLE_PROJECT_chaufrApiBaseUrl: ${{ secrets.CHAUFR_API_BASE_URL || 'https://chaufr.onrender.com' }}
+          ORG_GRADLE_PROJECT_chaufrApiBaseUrl: ${{ secrets.CHAUFR_API_BASE_URL || 'https://chaufr-api-staging.onrender.com' }}
           ORG_GRADLE_PROJECT_chaufrPaymentsEnabled: "false"
         run: gradle :apps:passenger-android:assembleRelease :apps:driver-android:assembleRelease
       - name: Upload signed APKs
