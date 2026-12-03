@@ -164,6 +164,7 @@ private fun DriverHome() {
                   Text("Scheduled trip offers appear here when dispatched, with pickup times.", color = Muted, fontSize = 12.sp)
                 }
               }
+              DriverTripHistoryCard()
             }
             "Earnings" -> DriverEarningsSummary()
             "Safety" -> {
@@ -636,6 +637,74 @@ private fun DriverAvailabilityCard() {
       if (apiUrl.isBlank()) {
         Spacer(Modifier.height(6.dp))
         Text("Connect the Chaufr API to enable live availability.", color = Muted, fontSize = 10.sp)
+      }
+    }
+  }
+}
+
+@Composable
+private fun DriverTripHistoryCard() {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val apiUrl = BuildConfig.CHAUFR_API_BASE_URL
+  var trips by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+  var loading by remember { mutableStateOf(false) }
+  var message by remember { mutableStateOf("") }
+
+  suspend fun refresh() {
+    val token = SecureTokenStore.load(context)
+    if (token.isNullOrBlank()) {
+      message = "Sign in to view your completed trips."
+      return
+    }
+    if (apiUrl.isBlank()) {
+      message = "Connect the Chaufr API to load trip history."
+      return
+    }
+    loading = true
+    try {
+      val result = ChaufrApi.driverEarnings(apiUrl, token)
+      val recent = result.optJSONArray("recentTrips")
+      trips = (0 until (recent?.length() ?: 0)).mapNotNull { recent?.optJSONObject(it) }
+      message = ""
+    } catch (error: Exception) {
+      message = error.message ?: "Unable to load trip history."
+    } finally {
+      loading = false
+    }
+  }
+
+  LaunchedEffect(apiUrl) { refresh() }
+
+  Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+    colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+          Text("COMPLETED TRIP HISTORY", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+          Text("Your latest 20 completed trips", color = Muted, fontSize = 11.sp)
+        }
+        OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
+          Text(if (loading) "Loading…" else "Refresh")
+        }
+      }
+      if (trips.isEmpty()) {
+        Text(if (message.isNotBlank()) message else "Completed trips will appear here after your first ride.", color = Muted, fontSize = 12.sp)
+      } else {
+        trips.forEachIndexed { index, trip ->
+          if (index > 0) HorizontalDivider(color = Color(0xFFE8EDF4))
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+              Text(trip.optString("pickupLabel") + " → " + trip.optString("destinationLabel"), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+              Text((if (trip.optBoolean("rewardRide")) "Reward ride" else "Standard ride") +
+                " · " + trip.optString("paymentStatus", "recorded") +
+                " · " + trip.optString("completedAt").replace("T", " ").take(16),
+                color = Muted, fontSize = 10.sp)
+            }
+            Text("R " + String.format(Locale.US, "%.2f", trip.optDouble("driverEarnings", 0.0)),
+              color = Green, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+          }
+        }
       }
     }
   }
