@@ -634,3 +634,38 @@ test("passenger trip status does not expose driver GPS after a trip has ended", 
   assert.equal(result.driver.location, null);
   assert.equal(routeCalls, 0);
 });
+
+
+test("a post-commit passenger notification lookup failure does not fail a started trip", async () => {
+  const statements = [];
+  const trip = {
+    id: "123e4567-e89b-12d3-a456-426614174000",
+    pickup_label: "Pinelands",
+    destination_label: "Cape Town CBD",
+    quoted_total: "100.00",
+    driver_earnings: "88.00",
+    started_at: "2026-11-29T08:00:00.000Z",
+  };
+  const client = {
+    async query(sql, params = []) {
+      const statement = String(sql);
+      statements.push(statement);
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(statement)) return { rowCount: 0, rows: [] };
+      if (statement.includes("UPDATE trips SET status = 'in_progress'")) return { rowCount: 1, rows: [trip] };
+      if (statement.includes("INSERT INTO trip_events")) return { rowCount: 1, rows: [] };
+      throw new Error("Unexpected transaction query: " + statement);
+    },
+    release() {},
+  };
+  const pool = {
+    connect: async () => client,
+    query: async () => { throw new Error("notification lookup unavailable"); },
+  };
+  const service = createTripService(pool, { dailyActivationFee: 30 }, null, {
+    async sendToUser() {},
+  });
+  const result = await service.startTrip({ id: "driver-1", role: "driver" }, trip.id);
+  assert.equal(result.status, "in_progress");
+  assert.ok(statements.includes("COMMIT"));
+  assert.equal(statements.includes("ROLLBACK"), false);
+});
