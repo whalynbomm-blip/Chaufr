@@ -10,6 +10,7 @@ This checklist separates repository work from account setup and physical-device 
 
 - [x] Dedicated passenger Booking destination with MapLibre/OpenStreetMap pickup and destination selection, server fare preview and booking confirmation.
 - [x] Dedicated driver Offers destination with assigned offer details and ACCEPT / PASS actions.
+- [x] Driver My Trips now includes authenticated completed-trip history with reward status and recorded driver earnings.
 - [x] Offer-specific MapLibre route preview using the pickup, destination and encoded route stored with that trip; unavailable route data is labelled rather than guessed.
 - [x] Shared MapLibre/OpenStreetMap mapping standard in both Android apps; no Google Maps SDK or Google Maps API key required.
 - [x] OSRM/OpenStreetMap road-route estimates with a clearly labelled straight-line fallback.
@@ -21,7 +22,7 @@ This checklist separates repository work from account setup and physical-device 
 
 ## Automated checks
 
-The latest validated API and fare-engine workflows passed after migration 0031 was made portable to local CI. Android debug builds and CodeQL were previously green on commit `242fdea0710876da037d8a066638c40f4d9cf564`; a newer run for commit `78ab6a7cef9c1b5e64e5ae718d9abbf26f3439a3` was still in progress at last inspection. CodeQL's prior SARIF review recorded two Android findings related to missing certificate pinning on public Nominatim endpoints; the passenger lookup now explicitly uses HTTPS. Pinning is not applied to public OpenStreetMap endpoints because their certificates rotate. A subsequent CodeQL scan is required to confirm current findings. APKs remain debug review builds, not production-signed.
+The latest validated API and fare-engine workflows passed after migration 0031 was made portable to local CI. Android debug builds and CodeQL were previously green on commit `242fdea0710876da037d8a066638c40f4d9cf564`; a newer run for commit `78ab6a7cef9c1b5e64e5ae718d9abbf26f3439a3` was still in progress at last inspection. CodeQL's prior SARIF review recorded two Android findings related to missing certificate pinning on public Nominatim endpoints; the passenger lookup now explicitly uses HTTPS. Pinning is not applied to public OpenStreetMap endpoints because their certificates rotate. The latest CodeQL run (47059937746, commit `7cc6cd8a39fef6596fb579d9d2a5c8f5d23c40c3`) completed successfully: JavaScript SARIF has zero findings; Java/Kotlin SARIF retains the same two Nominatim certificate-pinning recommendations. They were reviewed as residual hardening recommendations: the app uses platform `HttpsURLConnection` and standard Android CA/hostname validation, with no trust-all TLS; pinning public Nominatim certificates is intentionally avoided because certificate rotation can break address search. Keep these alerts visible for future review. APKs remain debug review builds, not production-signed.
 
 - [x] Previous passenger and driver Android debug builds
 - [x] Passenger and driver Android debug builds passed on commit `c9c65e85d77e0edea95befb11b378aa445b56ced` (run 46991962996)
@@ -32,7 +33,9 @@ The latest validated API and fare-engine workflows passed after migration 0031 w
 - [x] Both Android manifests disable app data backup
 - [x] Passenger address lookup explicitly uses HTTPS connections
 - [x] Re-run API/Docker and fare-engine checks after portable migration 0031 (commit `78ab6a7cef9c1b5e64e5ae718d9abbf26f3439a3`; both passed)
-- [ ] Complete current Android and CodeQL checks on the latest dashboard/signing commits
+- [x] Android passenger and driver debug builds passed on commit `7cc6cd8a39fef6596fb579d9d2a5c8f5d23c40c3` (run 47059937464; debug APK artifact 15696652014)
+- [x] API unit tests, Render-compatible Docker build and PostgreSQL/fare integration tests passed on the same commit (runs 47059937551 and 47059937638)
+- [x] CodeQL JavaScript and Java/Kotlin jobs completed on the same commit (run 47059937746); JavaScript has zero findings and two reviewed Android Nominatim pinning recommendations remain.
 - [x] Previous fare-engine and PostgreSQL integration tests
 - [x] Previous CodeQL analysis completed
 - [x] Latest Android builds after offer-map and HTTPS hardening (run 46315117055; commit 4c644c8e8676c341ced7a9f86f38d2a7b03225f2)
@@ -56,7 +59,7 @@ Latest completed APK artifact before the current map/HTTPS hardening: [Download 
 
 ## Real-device acceptance (passenger + driver phones)
 
-- [ ] Install both debug APKs; verify app names/icons, first launch, registration and login.
+- [ ] Install both debug APKs; verify app names/icons, first launch, registration and login. Latest debug artifact: [GitHub Actions artifact 15696652014](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47059937464).
 - [ ] Passenger booking, fare display, request, cancellation and trip history.
 - [ ] Driver registration; vehicle, licence, roadworthy and selfie uploads.
 - [ ] Owner approves and rejects documents; verify driver availability gating.
@@ -95,3 +98,9 @@ Do not merge this draft PR, deploy production, or activate payment flows until t
 - Owner support inbox is now contained within the authenticated dashboard area rather than being rendered outside the dashboard section.
 - Both Android Gradle projects now support environment-backed release signing; workflow `.github/workflows/android-signed-release.yml` builds signed passenger and driver release APKs on manual dispatch or a `v*` tag, with payments forced off. The workflow requires a private keystore and four GitHub Actions secrets: `CHAUFR_ANDROID_KEYSTORE_BASE64`, `CHAUFR_ANDROID_KEYSTORE_PASSWORD`, `CHAUFR_ANDROID_KEY_ALIAS`, and `CHAUFR_ANDROID_KEY_PASSWORD`. Never commit the keystore or passwords.
 - PR #2 remains a draft and unmerged. No production payment enablement or live payout was performed.
+
+
+## Latest implementation additions
+- Owner support inbox is contained within the authenticated dashboard section.
+- Driver My Trips now renders up to 20 recent completed trips using the authenticated driver earnings response.
+- Android release signing is configured through environment variables; the manual/tag-triggered signed-release workflow is present. It cannot produce signed APKs until the owner supplies a private keystore and configures the four protected GitHub Actions secrets listed above.
