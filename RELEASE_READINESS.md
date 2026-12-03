@@ -30,8 +30,9 @@ Latest observed checks: API tests and Docker [run 47171661067](https://github.co
 
 - `0eacd208ca9d41e1d1e2e065edabec8fbae63f04`: passenger Nominatim results now reject out-of-range coordinates and use a non-empty fallback label.
 - `9b85d9fbab97724d95307d15f3df721967bd9b60`: driver location updates now reject missing timestamps, fixes older than 60 seconds, future-dated fixes beyond 30 seconds, and invalid coordinates before refreshing presence.
-- API unit tests and Docker build passed on run [47176848252](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47176848252).
-- Android build [47176848292](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47176848292) and CodeQL [47176848791](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47176848791) were still running at the last status check. Do not treat the changes as fully verified until these finish successfully.
+- API unit tests and Render-compatible Docker image build passed on run [47177056233](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47177056233).
+- Passenger and driver Android debug builds passed on run [47176848292](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47176848292); the `chaufr-android-debug-apks` artifact is available from that run (artifact ID `15760344403`, expires 3 March 2027; SHA-256 `3f93ea2fda18b84af17ee30b8d936922c83d0250513dc64f8df2ee80bf50b8b2`).
+- CodeQL JavaScript and Java/Kotlin analysis both passed on run [47177056242](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47177056242). This confirms workflow success, not zero alerts; the current Nominatim certificate-pinning review item remains documented below.
 
 ## Repository implementation
 
