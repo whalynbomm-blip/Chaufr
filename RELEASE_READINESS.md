@@ -3,21 +3,21 @@
 Last reviewed: 3 December 2026  
 Working branch: `feature/mobile-backend-account-fare-fixes`  
 Integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2)  
-Latest branch head: `3c18a692c16f59180fb66144356f55e78d481d94` (documentation refresh; PR #2 remains draft)
+Latest fully CI-verified baseline: `da311aad456962a384872f8879a6909ca4ddbfc6`; API URL workflow corrections and documentation refreshes are committed after this baseline and require fresh CI. PR #2 remains draft.
 
 This document distinguishes repository implementation, automated verification, account configuration and physical-device acceptance. A green CI run is not proof that a complete ride has been tested.
 
 ## Latest automated verification
 
-The latest workflow batch ran against branch head `3c18a692c16f59180fb66144356f55e78d481d94`:
+All four PR workflows completed successfully on baseline commit `da311aad456962a384872f8879a6909ca4ddbfc6`:
+- [x] API unit tests and Docker image — [run 47063130818](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47063130818).
+- [x] Fare-engine and PostgreSQL integration — [run 47063130796](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47063130796).
+- [x] Passenger and driver Android debug builds — [run 47063131002](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47063131002); artifact `15698216136` (expires 3 March 2027).
+- [x] CodeQL Java/Kotlin and JavaScript — [run 47063130810](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47063130810); SARIF artifacts `15698596088` and `15697224853`.
 
-- [x] API unit tests and Docker image — PR run [47062684500](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47062684500), passed.
-- [x] Fare-engine and PostgreSQL integration tests — PR run [47062684182](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47062684182), passed.
-- [x] Passenger and driver Android debug builds — run [47062684165](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47062684165), passed; both APKs uploaded in artifact `15698775924` (expires 3 March 2027). These are debug review builds, not production-signed releases.
-- [x] CodeQL JavaScript analysis — PR run [47062684003](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47062684003), passed.
-- [ ] CodeQL Java/Kotlin analysis — Android build stage passed; SARIF analysis and artifact upload were still running at the last check. Do not mark the full CodeQL workflow complete yet.
+These are debug review builds, not production-signed releases. The API URL workflow corrections and documentation refreshes have their own CI checks pending.
 
-The prior complete CodeQL review on code commit `8e62337dd7fbe59bfcfb92764d1341923a548171` passed both language jobs. Two Android missing-certificate-pinning recommendations remain on public Nominatim address/route lookup calls; related PR review threads are outdated but unresolved. Calls use HTTPS with Android's standard CA and hostname validation, without trust-all TLS. Hardcoded pins are intentionally not used for public endpoints with rotating certificates. Keep findings documented and re-review before release; workflow success does not mean zero alerts.
+Two Android missing-certificate-pinning recommendations remain on public Nominatim calls; associated review threads are outdated but unresolved. The calls use HTTPS with Android standard CA and hostname validation, without trust-all TLS. Hardcoded pins are intentionally avoided for public endpoints with rotating certificates. Re-review before release; a successful CodeQL run is not a claim of zero alerts.
 
 ## Repository implementation
 
@@ -38,8 +38,7 @@ The prior complete CodeQL review on code commit `8e62337dd7fbe59bfcfb92764d13419
 - [x] RLS enabled on all 37 public tables.
 - [x] Direct table privileges for `anon`, `authenticated` and `PUBLIC` revoked; migration 0031 also revokes default privileges for future tables created by `postgres`.
 - [x] Staging database security review previously confirmed no warning/critical Supabase security findings after the privilege hardening.
-- [x] Render staging API was previously verified with `/health` reporting healthy status and Supabase database connectivity.
-- [ ] Recheck current Render health and database connectivity before device acceptance; no current live health probe is asserted by this document.
+- [ ] Confirm the Render staging service exists, deploys from the configured branch and reports `/health` with database connected. No live health probe or deployment is verified in the current GitHub-only work.
 - [ ] Configure server-side secrets, monitoring, secure document storage, backup and restore.
 - [ ] Configure Firebase/FCM and verify delivery.
 - [ ] Configure optional SMS provider and verify delivery/opt-out behavior.
