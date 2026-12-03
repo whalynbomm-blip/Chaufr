@@ -727,7 +727,7 @@ private fun PassengerHome() {
                                 }
                             }
                             Text(
-                                "Server-calculated fare using a traffic-aware Google driving route. This price is locked when your ride request is submitted.",
+                                "Server-calculated fare using OpenStreetMap road-route estimates. This price is locked when your ride request is submitted.",
                                 color = ChaufrMuted, fontSize = 11.sp, lineHeight = 16.sp
                             )
                         }
