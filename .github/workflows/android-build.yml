@@ -51,7 +51,7 @@ jobs:
         env:
           # UI toggle only; API-side payments remain disabled unless separately approved/configured.
           ORG_GRADLE_PROJECT_chaufrPaymentsEnabled: ${{ vars.CHAUFR_TEST_PAYMENTS_UI_ENABLED || 'false' }}
-          ORG_GRADLE_PROJECT_chaufrApiBaseUrl: ${{ secrets.CHAUFR_API_BASE_URL || 'https://chaufr.onrender.com' }}
+          ORG_GRADLE_PROJECT_chaufrApiBaseUrl: ${{ secrets.CHAUFR_API_BASE_URL || 'https://chaufr-api-staging.onrender.com' }}
           ORG_GRADLE_PROJECT_firebaseApiKey: ${{ secrets.FIREBASE_API_KEY }}
           ORG_GRADLE_PROJECT_firebaseAppId: ${{ secrets.FIREBASE_APP_ID }}
           ORG_GRADLE_PROJECT_firebaseProjectId: ${{ secrets.FIREBASE_PROJECT_ID }}
