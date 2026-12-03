@@ -322,7 +322,7 @@ test("successful trip acceptance uses the passenger ID from the locked trip row"
         quote_expires_at: new Date(Date.now() + 60_000),
         vehicle_category: "standard",
       }] };
-      if (query.includes("FROM trip_offers")) return { rowCount: 0, rows: [] };
+      if (query.includes("FROM trip_offers")) return { rowCount: 1, rows: [{ id: "offer-1" }] };
       if (query.includes("FROM vehicles")) return { rowCount: 1, rows: [{ id: "vehicle-1" }] };
       if (query.includes("UPDATE trips SET status = 'accepted'")) return { rowCount: 1, rows: [acceptedTrip] };
       return { rowCount: 1, rows: [] };
