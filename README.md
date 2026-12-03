@@ -4,57 +4,50 @@ Chaufr is an independent South African ride-hailing platform developed as a GitH
 
 ## Products
 
-- **Passenger Android app** — account access, pickup/destination selection, upfront fares, Saver/Standard/Priority matching preferences, immediate and scheduled bookings, trip status/history, rewards, cancellation controls, trusted-contact management and support.
-- **Driver Android app** — onboarding, vehicle and document submissions, online/offline availability, assigned ride offers ranked by estimated net return, pickup-inclusive cost estimates when dispatch route data is available, scheduled pickup indicators, earnings, trusted-contact management and support.
-- **Owner web console** — protected operations, driver and vehicle verification, safety moderation, fare configuration, refund review, payout processing and financial oversight.
-- **Shared API** — PostgreSQL-backed authentication, routing/fare calculation, dispatch, driver earnings, scheduled reminders, ratings, support tickets, identity-document review, notifications and Safety Shield. Payment adapters are present but intentionally disabled until the final gateway stage.
+- **Passenger Android app** — account access, pickup/destination selection, upfront fares, Saver/Standard/Priority preferences, immediate and scheduled bookings, trip status/history, rewards, cancellation, trusted contacts and support.
+- **Driver Android app** — onboarding, vehicle and document submissions, online/offline availability, assigned ride offers, trip lifecycle, earnings and support.
+- **Owner web console** — protected operations, driver and vehicle verification, safety moderation, fare configuration, support and financial oversight.
+- **Shared API** — PostgreSQL-backed authentication, fare calculation, dispatch, driver earnings, scheduled rides, ratings, support, document review and notifications. Payment adapters remain disabled by default.
 
 ## Approved commercial rules
 
-- Daily driver platform activation fee: **R30**, paid before the driver can go online or view offers.
+- Daily driver platform activation fee: **R30**, paid before a driver can go online or view offers.
 - Standard trip platform commission: **12%**.
 - Reward rides: **5% platform commission**; the driver may request the agreed **50% reward-ride earnings payout** through the in-app workflow.
-- Reward tickets: one ticket per completed trip; nine tickets unlock an eligible short ride.
-- Fare bands and service-tier matching rules are documented in `services/api/FARE-ENGINE.md` and the product requirements. Passenger and driver apps do not negotiate fares.
+- Reward tickets: one per completed trip; nine tickets unlock an eligible short ride.
+- Fares are fixed and non-negotiable. Preserve the approved fare bands and Saver/Standard/Priority matching rules.
 
-## Safety and convenience
+## Mapping standard
 
-The codebase includes trusted-contact management, SOS event recording, 12-hour live trip-sharing links, GPS-based route-deviation/unusual-stop alerts, report/block workflows, one-off scheduled rides, recurring weekday bookings, passenger pickup reminders, scheduled pickup indicators for drivers and Saver/Standard/Priority matching preferences. Driver dispatch uses OpenStreetMap OSRM road distance and ETA; it does not claim live traffic data. These features require production configuration and field testing; SOS is not an emergency-response service.
+Both Android apps use **MapLibre** with OpenStreetMap data and OSRM road-route estimates. No Google Maps SDK, Google Places SDK or Google Maps API key is required. Public OSM ecosystem services have fair-use policies and are not an unlimited production backend; before scaling, choose a compliant hosted provider or self-host the required tile, geocoding and routing services. OSRM estimates are not live-traffic predictions. Map and network failures must be presented clearly rather than silently disabling journey selection.
 
-## Zero-cost mobile mapping standard
+## Core product and safety
 
-Both Android apps use **MapLibre** for in-app maps and **OpenStreetMap** data. The passenger journey map supports map-tap pickup/destination selection and South Africa address lookup through OpenStreetMap Nominatim; the driver home screen shows the last known device location. No Google Maps SDK, Google Places SDK or Google Maps API key is required. The mobile map is separate from the Chaufr fare/booking API: existing fare rules and backend quote/booking integration remain unchanged. Public OpenStreetMap community endpoints are suitable for development and low-volume testing only and have fair-use policies; production launch requires an approved tile, geocoding and routing hosting plan (self-hosting is the zero-licence-fee option, but still requires server resources). Map failure or loss of connectivity must be shown to the user rather than silently disabling journey selection.
+The repository includes passenger booking/history/rewards, driver offers/trip lifecycle/earnings, one-off and recurring scheduled rides, trusted contacts, SOS event recording, expiring trip-sharing links, route-deviation/unusual-stop heuristics, report/block workflows, ratings, support tickets and owner document-review workflows. These features still require staging and physical-device acceptance. SOS does not dispatch emergency services; manual document review is not an authoritative identity or licence check.
 
-## Mobile navigation and maps
+## Current repository state — 3 December 2026
 
-The implementation specification is in [`docs/mobile-navigation-and-live-trip-map.md`](docs/mobile-navigation-and-live-trip-map.md). Passenger booking and driver offers have dedicated screens. MapLibre live-trip map views refresh markers from the latest trip snapshot; passenger route selection fits the camera to the selected pickup/destination and route. Progress is derived from GPS matched to route geometry, not elapsed-time simulation. Physical-device verification against the deployed staging API is still required.
+- Active working branch: `feature/mobile-backend-account-fare-fixes`.
+- Active integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2). It remains draft and unmerged.
+- Latest checked branch commit: `6408e66b213c5a4ffbab918b63bc299c002abe39`.
+- Latest GitHub Actions checks on that commit: API tests/Docker, fare-engine tests, Android passenger/driver debug builds and CodeQL all completed successfully.
+- Latest passenger/driver debug APK artifact: [GitHub Actions run 47060359736](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47060359736) (artifact `chaufr-android-debug-apks`). Debug APKs are for review, not production-signed releases.
+- The connected Supabase staging database has migrations through 0031 applied, RLS enabled on all 37 public tables, and direct table grants to `anon`, `authenticated` and `PUBLIC` revoked. Migration 0031 is designed to keep direct client table grants revoked for future tables.
+- Render staging was previously verified healthy with Supabase connectivity. Recheck current health before relying on it; push notifications and emergency SMS still require provider configuration.
+- Android release-signing configuration and a manual/tag-triggered signed-release workflow are present. Signed builds require the owner's private keystore and four protected GitHub Actions secrets; never commit or paste signing material into chat.
 
-## Current verification
+## Payment policy
 
-The feature branch `feature/mobile-backend-account-fare-fixes` contains the current passenger and driver workflows, Safety Shield, scheduled ride management, trusted contacts, ratings, support tickets, driver earnings and encrypted driver verification-document workflow. The latest driver-profitability refinement carries the selected dispatch pickup distance into the assigned-offer response so the net estimate includes both pickup and passenger-trip operating costs when a dispatch route measurement is available. Older offers without route metadata are explicitly shown as trip-leg-only estimates. Payment adapter code remains in the branch but the Android payment UI and server-side payment gateway are disabled by default (`chaufrPaymentsEnabled=false` and `CHAUFR_PAYMENTS_ENABLED=false`); adding Paystack credentials alone cannot activate checkout, refunds, bank-recipient changes or payouts; signed inbound webhooks remain available for reconciliation of any previously initiated transactions. Gateway activation is reserved for the final stage and requires owner approval.
+Payment processing is deliberately disabled by default in both Android and server configuration. Paystack adapter code does not mean checkout or payouts are live. Keep payments disabled until core acceptance and sandbox checkout, webhook, refund, transfer and reconciliation tests are complete. Live credentials and payment activation require explicit owner approval.
 
-GitHub Actions builds the API and runs PostgreSQL-backed integration tests on the feature branch. The Android workflow produces passenger and driver debug APKs as a downloadable artifact. Each source change triggers the configured GitHub Actions workflows; use only artifacts from the latest successful run for the current commit. Debug APKs are review builds only, not signed release builds.
+## Remaining acceptance and launch gates
 
-These are debug APKs for review, not production-signed release builds. The current feature work is in draft PR #1 and should not be merged until final review and deployment configuration are complete.
+1. Install the latest debug APKs on physical passenger and driver devices; test registration/login, permissions and app recovery.
+2. Verify MapLibre tiles, address search, pickup/destination selection, route display, GPS freshness, background tracking and ETA against the staging API.
+3. Complete end-to-end booking, dispatch, offer acceptance, pickup, trip start/completion/cancellation, trip history, earnings, commission and rewards tests.
+4. Verify owner authorization, document approval/rejection, support handling, safety events, trusted-contact verification and trip sharing.
+5. Configure and test Firebase/FCM and optional SMS delivery; configure secure document storage, retention, monitoring, backups and restore drills.
+6. Review account recovery and phone/email ownership verification, POPIA consent/privacy/retention, incident response and South African e-hailing legal readiness.
+7. Produce signed release APKs only after owner keystore setup and final acceptance. Keep production deployment and live payment activation disabled until explicitly approved.
 
-## Production launch gates
-
-The code is not yet a live ride-hailing service. Render staging infrastructure is described in `render.yaml`; creating it still requires the owner to connect the Render account. Before public launch:
-
-1. Deploy the API and managed PostgreSQL database; apply all migrations through `0030`.
-2. Configure private server secrets, an approved OpenStreetMap tile/geocoding/routing service and Firebase.
-3. Complete POPIA, legal, security, data-retention, backup and incident-response reviews.
-4. Provision owner access securely, test both apps on physical devices, verify maps/location/push and validate all fare calculations.
-5. Configure Paystack only after core-product acceptance; complete sandbox checkout, refund, transfer and reconciliation tests.
-6. Confirm Paystack has approved Chaufr's registered business and live transfer capability.
-7. Create signed release builds only after production API configuration, signing-key setup and final acceptance testing.
-
-See `docs/deployment.md`, `docs/owner-deployment-and-acceptance.md`, `docs/POPIA-and-e-hailing-readiness.md`, `docs/payments-identity.md`, `docs/staging-acceptance-scenarios.md`, `docs/incident-response-runbook.md`, `docs/privacy-retention-checklist.md`, `docs/initial-backend-security-review.md` and `services/api/README.md` for operational setup. Core launch tracking is in `docs/core-completion-checklist.md`. Never commit API keys, signing keys, bank details or real identity documents.
-
-## Optional emergency SMS configuration
-
-Verified trusted contacts can receive emergency SMS when the API deployment has Twilio configured. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, and a random `SMS_VERIFICATION_SECRET` of at least 32 characters as server-side secrets. Never put these credentials in either Android app. Phone verification codes expire after 10 minutes and allow at most five attempts; their hashes are HMAC-protected with the verification secret. Without the provider settings, SMS is skipped while SOS events and push notifications continue.
-
-### Production push notifications
-
-Set `FIREBASE_SERVICE_ACCOUNT_JSON` as a server-side secret containing the Firebase service-account JSON for the same Firebase project used by the passenger and driver Android builds. The `/health` response reports whether Firebase push and Twilio emergency SMS are configured; it never returns credentials. FCM delivery now reports sent, failed and invalid-token counts and deactivates unregistered device tokens.
+See `RELEASE_READINESS.md`, `docs/deployment.md`, `docs/owner-deployment-and-acceptance.md`, `docs/POPIA-and-e-hailing-readiness.md`, `docs/staging-acceptance-scenarios.md`, `docs/incident-response-runbook.md`, `docs/privacy-retention-checklist.md`, `docs/initial-backend-security-review.md` and `services/api/README.md` for detailed operating guidance. Never commit API keys, signing keys, bank details or real identity documents.
