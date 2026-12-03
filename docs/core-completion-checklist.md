@@ -1,6 +1,6 @@
 # Chaufr core completion checklist
 
-Status updated 3 December 2026 on `feature/mobile-backend-account-fare-fixes` at head `6b87de43074d2c247a88c039fe8fddc7d07e6128`. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
+Status updated 3 December 2026 on `feature/mobile-backend-account-fare-fixes` at head `aef6d68ee5eb19a0d550f46d77bcaadd8eeabaf8`. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
 
 Payment gateway activation is deliberately reserved for the final stage. Android builds default to `chaufrPaymentsEnabled=false`; server payments remain disabled unless separately and explicitly configured.
 
@@ -75,11 +75,11 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [ ] Configure optional Twilio credentials and test emergency SMS delivery to non-Chaufr contacts.
 
 ## 9. Automated verification
-- [x] API unit tests and Docker image — current-head PR run [47064266449](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266449) passed.
-- [x] Fare-engine and PostgreSQL integration tests — current-head PR run [47064266437](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266437) passed.
-- [x] Passenger and driver Android debug builds — current-head run [47064266512](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266512) passed; APK artifact 15697902459 is available until 3 March 2027.
-- [x] CodeQL Java/Kotlin and JavaScript — current-head run [47064266836](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47064266836) passed; both analysis jobs and GitHub Security uploads succeeded.
-- [ ] Two Android missing-certificate-pinning recommendations remain on public Nominatim calls; their PR review threads are outdated but unresolved. The passenger route picker now enforces the exact HTTPS host, disables redirects, applies bounded timeouts, checks HTTP status and validates reverse-geocode coordinates. Standard HTTPS CA/hostname validation is used without trust-all TLS. Certificate pinning is intentionally not applied to the public endpoint because certificate rotation could break address lookup; retain as a documented release review item. Successful workflow completion is not a claim of zero alerts. An older cryptographic-randomness thread is resolved.
+- [x] API unit tests and Docker image — current-head PR run [47168522731](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47168522731) passed.
+- [x] Fare-engine tests — current-head PR run [47168522880](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47168522880) passed.
+- [x] Passenger and driver Android debug builds — current-head run [47168522746](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47168522746) passed; APK artifact 15755944551 expires 3 March 2027; SHA-256 `8807ef0cfb18db003d5c2ba8240091ec6d1a5cfbd04c5d654e3d8ade5656f715`.
+- [x] CodeQL Java/Kotlin and JavaScript — current-head run [47168522991](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47168522991) passed; both analysis jobs completed successfully.
+- [ ] Two Android missing-certificate-pinning recommendations remain on public Nominatim calls; standard HTTPS CA/hostname validation is used, with no trust-all TLS. Hardcoded pins are intentionally avoided for the public endpoint because certificate rotation could break address lookup. Keep this as a documented release review item; successful workflow completion is not a claim of zero alerts.
 - [ ] Complete end-to-end passenger-to-driver staging tests, concurrency/failure-path tests and physical Android acceptance.
 
 ## 10. Release preparation
