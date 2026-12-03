@@ -45,7 +45,7 @@ The `/health` handler runs `SELECT 1` when the database is configured, so it che
 
 ## Current status / safety gates
 
-- Supabase staging schema migrations 0001–0030 have been applied; RLS is enabled on public tables.
+- Supabase staging schema migrations 0001–0031 have been applied to the connected staging database; RLS is enabled on public tables and direct table privileges are revoked from Supabase client roles.
 - The API deployment and real device-to-API ride flow have not yet been verified.
 - Paystack remains disabled. No live charges or payouts are approved.
 - Before production, perform owner provisioning, account verification/recovery, security review, backup/restore rehearsal, POPIA review, monitoring, and full passenger/driver acceptance testing.
