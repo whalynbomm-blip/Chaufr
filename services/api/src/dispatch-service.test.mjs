@@ -47,6 +47,11 @@ test("dispatch selects the shortest OpenStreetMap road ETA, not the closest stra
   assert.equal(result.pickupDistanceSource, "openstreetmap_road_route");
   const insert = pool.calls.find((call) => call.sql.includes("INSERT INTO trip_offers"));
   assert.equal(insert.params[1], "driver-fast");
+  const dispatchEvent = pool.calls.find((call) => call.sql.includes("INSERT INTO trip_events"));
+  const eventDetails = JSON.parse(dispatchEvent.params[1]);
+  assert.equal(eventDetails.pickupDistanceSource, "openstreetmap_road_route");
+  assert.equal(eventDetails.straightLineDistanceKm, 1.8);
+  assert.equal(eventDetails.pickupEtaMinutes, 4);
 });
 
 test("dispatch falls back to nearest eligible driver when OpenStreetMap routing fails", async () => {
