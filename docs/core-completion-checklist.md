@@ -75,11 +75,11 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [ ] Configure optional Twilio credentials and test emergency SMS delivery to non-Chaufr contacts.
 
 ## 9. Automated verification
-- [x] On commit `6408e66b213c5a4ffbab918b63bc299c002abe39`, API tests/Docker run 47060359733 passed.
-- [x] Fare-engine workflow 47060359734 passed on that commit.
-- [x] Passenger and driver Android debug builds 47060359736 passed; artifact 15696822328 is available.
-- [x] CodeQL run 47060359741 completed successfully for Java/Kotlin and JavaScript.
-- [ ] Review any remaining CodeQL security alerts as part of release review; a successful workflow is not a claim of zero alerts.
+- [x] On commit `8e62337dd7fbe59bfcfb92764d1341923a548171`, API tests/Docker run 47061085704 passed.
+- [x] Fare-engine workflow 47061085765 passed on that commit.
+- [x] Passenger and driver Android debug builds 47061085707 passed; artifact 15696233513 is available.
+- [x] CodeQL run 47061085640 completed successfully for Java/Kotlin and JavaScript; SARIF artifacts 15697478039 and 15697248911 are retained.
+- [ ] Two Android missing-certificate-pinning recommendations remain on public Nominatim calls; their PR review threads are outdated but unresolved. Standard HTTPS CA/hostname validation is used without trust-all TLS. Re-review before release; successful workflow completion is not a claim of zero alerts.
 - [ ] Complete end-to-end passenger-to-driver staging tests, concurrency/failure-path tests and physical Android acceptance.
 
 ## 10. Release preparation
