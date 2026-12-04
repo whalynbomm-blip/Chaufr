@@ -207,6 +207,8 @@ export function createMobilityService(pool, routesService, pushService = null, s
       const dispatched = [];
       for (const row of due.rows) {
         const client = await pool.connect();
+        let tripCommitted = false;
+        let tripId = null;
         try {
           await client.query("BEGIN");
           const lock = await client.query("UPDATE scheduled_rides SET status='dispatching',updated_at=now() WHERE id=$1 AND status='scheduled' RETURNING id",[row.id]);
@@ -217,17 +219,24 @@ export function createMobilityService(pool, routesService, pushService = null, s
             origin:row.origin,destination:row.destination,vehicleCategory:row.vehicle_category,
             serviceTier:row.service_tier,redeemReward:row.redeem_reward,verified:saved,
           };
-          const tripId = await createTripFromPayload(client,row.passenger_user_id,payload);
+          tripId = await createTripFromPayload(client,row.passenger_user_id,payload);
           await client.query("UPDATE scheduled_rides SET status='dispatched',trip_id=$2,updated_at=now() WHERE id=$1",[row.id,tripId]);
           await client.query("COMMIT");
+          tripCommitted = true;
           const dispatch = await offerTripToNextDriver(pool,tripId,payload.origin,routesService);
           if (dispatch.driverUserId) await notify(dispatch.driverUserId,"New Chaufr scheduled ride",payload.pickupLabel + " → " + payload.destinationLabel,{type:"trip_offer",tripId});
           dispatched.push({ scheduleId:row.id,tripId,dispatchStatus:dispatch.status });
           await notify(row.passenger_user_id,"Your scheduled Chaufr ride is now active","We are finding your driver for the booked pickup.",{type:"scheduled_ride_dispatched",tripId});
         } catch (error) {
-          await client.query("ROLLBACK");
-          await pool.query("UPDATE scheduled_rides SET status='failed',updated_at=now() WHERE id=$1 AND status IN ('scheduled','dispatching')",[row.id]);
-          dispatched.push({ scheduleId:row.id,error:error.message });
+          if (tripCommitted) {
+            // The trip and its scheduled-ride link are durable. Keep status='dispatched'
+            // so the retry worker can safely create the first driver offer on a later tick.
+            dispatched.push({ scheduleId:row.id,tripId,error:error.message,retryPending:true });
+          } else {
+            await client.query("ROLLBACK");
+            await pool.query("UPDATE scheduled_rides SET status='failed',updated_at=now() WHERE id=$1 AND status IN ('scheduled','dispatching')",[row.id]);
+            dispatched.push({ scheduleId:row.id,error:error.message });
+          }
         } finally { client.release(); }
       }
       return { processed:dispatched.length,remindersSent:reminders.rowCount,recoveredDispatches:recovered.rowCount??recovered.rows.length,retriedDispatches,dispatched };
