@@ -166,3 +166,61 @@ test("scheduled ride worker retries a committed trip that has no active driver o
   assert.ok(poolCalls.some((sql) => sql.includes("NOT EXISTS (SELECT 1 FROM trip_offers")));
   assert.ok(clientCalls.some((sql) => sql.includes("FROM trips WHERE id = $1 FOR UPDATE")));
 });
+
+
+test("scheduled ride remains dispatched for retry when driver-offer creation fails after trip commit", async () => {
+  const clientCalls = [];
+  let connections = 0;
+  const client = {
+    async query(sql) {
+      const query = String(sql);
+      clientCalls.push(query);
+      if (query === "BEGIN" || query === "COMMIT" || query === "ROLLBACK") return { rowCount: 0, rows: [] };
+      if (query.startsWith("INSERT INTO trips")) return { rowCount: 1, rows: [{ id: tripId }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() {},
+  };
+  const poolCalls = [];
+  const pool = {
+    async query(sql) {
+      const query = String(sql);
+      poolCalls.push(query);
+      if (query.startsWith("UPDATE scheduled_rides SET status=CASE")) return { rowCount: 0, rows: [] };
+      if (query.startsWith("INSERT INTO scheduled_rides")) return { rowCount: 0, rows: [] };
+      if (query.startsWith("WITH due_reminders")) return { rowCount: 0, rows: [] };
+      if (query.startsWith("SELECT s.id,s.passenger_user_id,s.trip_id")) return { rowCount: 0, rows: [] };
+      if (query.startsWith("SELECT id,passenger_user_id,scheduled_for")) return {
+        rowCount: 1,
+        rows: [{
+          id: "schedule-commit-failure", passenger_user_id: passengerId,
+          scheduled_for: new Date(Date.now() + 60_000), pickup_label: "Pinelands",
+          destination_label: "Cape Town CBD",
+          origin: { latitude: -33.93, longitude: 18.51 },
+          destination: { latitude: -33.92, longitude: 18.42 },
+          route_quote_token: JSON.stringify({
+            route: { distanceKm: 5, durationMinutes: 15, encodedPolyline: "route", trafficAware: false },
+            fare: { passengerTotal: 100, pricingMode: "fixed", fareRuleVersion: "test", currency: "ZAR",
+              breakdown: { driverEarnings: 88, platformCommission: 12 } },
+          }),
+          vehicle_category: "standard", service_tier: "standard", redeem_reward: false,
+        }],
+      };
+      return { rowCount: 0, rows: [] };
+    },
+    async connect() {
+      connections += 1;
+      if (connections === 1) return client;
+      throw new Error("temporary dispatch database failure");
+    },
+  };
+
+  const result = await createMobilityService(pool, null).processDueScheduledRides();
+  assert.equal(connections, 2);
+  assert.equal(result.dispatched.length, 1);
+  assert.equal(result.dispatched[0].tripId, tripId);
+  assert.equal(result.dispatched[0].retryPending, true);
+  assert.ok(clientCalls.includes("COMMIT"));
+  assert.ok(!clientCalls.includes("ROLLBACK"));
+  assert.ok(!poolCalls.some((sql) => sql.startsWith("UPDATE scheduled_rides SET status='failed'")));
+});
