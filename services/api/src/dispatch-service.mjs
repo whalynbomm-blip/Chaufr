@@ -101,11 +101,13 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
       return { status: "waiting_for_driver", reason: "no_eligible_driver" };
     }
 
-    // Start with nearby candidates, then prefer the shortest live traffic-aware
-    // driving ETA when the server has a Google Routes key. Distance remains a safe fallback.
+    // Start with nearby candidates, then prefer the shortest OpenStreetMap road ETA.
+    // Straight-line distance remains a clearly labelled fallback if routing is unavailable.
     let rankedCandidates = candidate.rows.map((row) => ({
       ...row,
+      straight_line_distance_km: Number(row.distance_km),
       distance_km: Number(row.distance_km),
+      pickup_distance_source: "straight_line_fallback",
       eta_seconds: null,
     }));
     if (routesService?.computeRouteMatrix) {
@@ -121,14 +123,18 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
           for (const item of matrix) {
             const index = Number(item.destinationIndex);
             if (Number.isInteger(index) && rankedCandidates[index] && item.hasRoute) {
-              rankedCandidates[index].eta_seconds = Number(item.durationSeconds);
+              const duration = Number(item.durationSeconds);
+              const roadDistanceKm = Number(item.distanceMeters) / 1000;
+              if (Number.isFinite(duration) && duration > 0) rankedCandidates[index].eta_seconds = duration;
+              if (Number.isFinite(roadDistanceKm) && roadDistanceKm > 0) {
+                rankedCandidates[index].distance_km = Number(roadDistanceKm.toFixed(2));
+                rankedCandidates[index].pickup_distance_source = "openstreetmap_road_route";
+              }
             }
-          }
-          if (rankedCandidates.some((row) => Number.isFinite(row.eta_seconds))) {
           }
         }
       } catch {
-        // Dispatch must continue if Google Routes is temporarily unavailable.
+        // Dispatch continues with the clearly labelled straight-line fallback if OSRM is unavailable.
       }
     }
     // FairMatch replaces ETA/distance-only ranking. SQL already enforces
@@ -156,6 +162,8 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
         ...row,
         eta_minutes: etaMinutes,
         pickupEtaMinutes: etaMinutes,
+        pickupDistanceKm: row.distance_km,
+        pickupDistanceSource: row.pickup_distance_source,
         estimated_net_zar: Number((driverGross - profit.estimatedCostZar).toFixed(2)),
         verified: true,
         activationPaid: true,
@@ -201,7 +209,7 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
     );
     await client.query(
       "INSERT INTO trip_events (trip_id, event_type, details) VALUES ($1, 'dispatch_offered', $2::jsonb)",
-      [tripId, JSON.stringify({ serviceTier: tier, driverUserId: offer.rows[0].driver_user_id, distanceKm: selectedCandidate.distance_km, etaSeconds: selectedCandidate.eta_seconds, estimatedNetZar: selectedCandidate.estimated_net_zar, fairMatchScore: matchDetails?.score, fairMatchComponents: matchDetails?.components, rankingMethod, expiresAt: offer.rows[0].expires_at })],
+      [tripId, JSON.stringify({ serviceTier: tier, driverUserId: offer.rows[0].driver_user_id, distanceKm: selectedCandidate.distance_km, straightLineDistanceKm: selectedCandidate.straight_line_distance_km, pickupDistanceSource: selectedCandidate.pickup_distance_source, etaSeconds: selectedCandidate.eta_seconds, pickupEtaMinutes: Number.isFinite(selectedCandidate.eta_seconds) ? Math.ceil(selectedCandidate.eta_seconds / 60) : null, estimatedNetZar: selectedCandidate.estimated_net_zar, fairMatchScore: matchDetails?.score, fairMatchComponents: matchDetails?.components, rankingMethod, expiresAt: offer.rows[0].expires_at })],
     );
     await client.query("COMMIT");
     return {
@@ -209,10 +217,12 @@ export async function offerTripToNextDriver(pool, tripId, pickup, routesService 
       driverUserId: offer.rows[0].driver_user_id,
       expiresAt: offer.rows[0].expires_at,
       distanceKm: selectedCandidate.distance_km,
+      straightLineDistanceKm: selectedCandidate.straight_line_distance_km,
+      pickupDistanceSource: selectedCandidate.pickup_distance_source,
+      estimatedNetZar: selectedCandidate.estimated_net_zar,
       estimatedPickupMinutes: Number.isFinite(selectedCandidate.eta_seconds) ? Math.ceil(selectedCandidate.eta_seconds / 60) : null,
       rankingMethod,
       fairMatchScore: matchDetails?.score,
-      estimatedNetZar: selectedCandidate.estimated_net_zar,
     };
   } catch (error) {
     await client.query("ROLLBACK");

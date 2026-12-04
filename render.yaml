@@ -1,0 +1,42 @@
+# Free resources are for staging only. Never store real passenger/driver data here.
+# The API runs on Render Free; PostgreSQL is supplied by the owner's Supabase Free project.
+services:
+  - type: web
+    name: chaufr-api-staging
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: ./services/api
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CHAUFR_PAYMENTS_ENABLED
+        value: "false"
+      - key: FARE_RULE_VERSION
+        value: chaufr-staging-v1
+      - key: PORT
+        value: "10000"
+      - key: DB_SSL
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: VEHICLE_DATA_ENCRYPTION_KEY
+        sync: false
+      - key: DOCUMENT_ENCRYPTION_KEY
+        sync: false
+      - key: PAYOUT_DATA_ENCRYPTION_KEY
+        generateValue: true
+      - key: FARE_QUOTE_SIGNING_SECRET
+        generateValue: true
+      - key: OSRM_BASE_URL
+        value: https://router.project-osrm.org
+      - key: FARE_CURRENCY
+        value: ZAR
+      - key: DAILY_ACTIVATION_FEE
+        value: "30"
+      - key: FARE_COMMISSION_RATE
+        value: "0.12"

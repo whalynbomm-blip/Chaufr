@@ -2,7 +2,7 @@ name: Fare engine tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/payments-payouts-verification]
     paths:
       - "services/api/**"
       - ".github/workflows/fare-engine.yml"
@@ -11,6 +11,10 @@ on:
       - "services/api/**"
       - ".github/workflows/fare-engine.yml"
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test-fare-engine:

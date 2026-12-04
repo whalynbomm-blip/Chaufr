@@ -1,0 +1,50 @@
+name: API tests and Docker image
+
+on:
+  push:
+    branches:
+      - main
+      - feature/mobile-backend-account-fare-fixes
+  pull_request:
+    branches:
+      - main
+      - feature/mobile-backend-account-fare-fixes
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-tests:
+    name: API unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/api/package.json
+      - name: Install API dependencies
+        run: npm install --no-audit --no-fund
+      - name: Syntax-check owner bootstrap script
+        run: node --check scripts/bootstrap-owner.mjs
+      - name: Run API tests
+        run: npm test
+
+  docker-build:
+    name: Build API container using Render paths
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Build the API image
+        run: docker build --file services/api/Dockerfile --tag chaufr-api:ci services/api

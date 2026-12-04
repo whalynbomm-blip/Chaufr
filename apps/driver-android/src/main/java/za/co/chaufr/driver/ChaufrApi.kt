@@ -2,6 +2,10 @@ package za.co.chaufr.driver
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -33,8 +37,23 @@ object ChaufrApi {
     suspend fun deleteTrustedContact(baseUrl: String, token: String, id: String): JSONObject =
         requestJson(baseUrl, "DELETE", "/v1/driver/trusted-contacts/$id", token = token)
 
+    suspend fun requestTrustedContactVerification(baseUrl: String, token: String, id: String): JSONObject =
+        requestJson(baseUrl, "POST", "/v1/safety/trusted-contacts/$id/verify", token = token)
+
+    suspend fun confirmTrustedContactVerification(baseUrl: String, token: String, id: String, code: String): JSONObject =
+        requestJson(baseUrl, "POST", "/v1/safety/trusted-contacts/$id/confirm", JSONObject().put("code", code), token)
+
+    suspend fun driverEarnings(baseUrl: String, token: String): JSONObject =
+        requestJson(baseUrl, "GET", "/v1/driver/earnings", token = token)
+
     suspend fun currentDriverTrip(baseUrl: String, token: String): JSONObject =
         requestJson(baseUrl, "GET", "/v1/driver/trips/current", token = token)
+
+    suspend fun markArrivedAtPickup(baseUrl: String, token: String, tripId: String): JSONObject =
+        requestJson(baseUrl, "POST", "/v1/driver/trips/$tripId/arrive", token = token)
+
+    suspend fun cancelAcceptedTrip(baseUrl: String, token: String, tripId: String, reason: String = "driver_unavailable"): JSONObject =
+        requestJson(baseUrl, "POST", "/v1/driver/trips/$tripId/cancel", JSONObject().put("reason", reason), token)
 
     suspend fun startTrip(baseUrl: String, token: String, tripId: String): JSONObject =
         requestJson(baseUrl, "POST", "/v1/driver/trips/$tripId/start", token = token)
@@ -91,6 +110,20 @@ object ChaufrApi {
     }
 
 
+    suspend fun submitTripRating(baseUrl: String, token: String, tripId: String, score: Int, comment: String = ""): JSONObject =
+        requestJson(baseUrl, "POST", "/v1/trips/$tripId/rating",
+            JSONObject().put("score", score).put("comment", comment), token)
+
+    suspend fun myRatings(baseUrl: String, token: String): JSONObject =
+        requestJson(baseUrl, "GET", "/v1/me/ratings", token = token)
+
+    suspend fun createSupportTicket(baseUrl: String, token: String, subject: String, message: String, category: String): JSONObject =
+        requestJson(baseUrl, "POST", "/v1/support/tickets",
+            JSONObject().put("subject", subject).put("message", message).put("category", category), token)
+
+    suspend fun mySupportTickets(baseUrl: String, token: String): JSONObject =
+        requestJson(baseUrl, "GET", "/v1/support/tickets", token = token)
+
     suspend fun registerPushDevice(baseUrl: String, token: String, fcmToken: String, deviceLabel: String): JSONObject =
         requestJson(
             baseUrl, "POST", "/v1/push-devices",
@@ -127,11 +160,29 @@ object ChaufrApi {
         requestJson(baseUrl, "POST", "/v1/auth/logout", token = token)
     }
 
+    suspend fun driverActivation(baseUrl: String, token: String): JSONObject =
+        requestJson(baseUrl, "GET", "/v1/driver/activation", token = token)
+
+    suspend fun createActivationCheckout(baseUrl: String, token: String): JSONObject =
+        requestJson(baseUrl, "POST", "/v1/payments/checkout",
+            JSONObject().put("purpose", "driver_activation"), token)
+
+    suspend fun setPayoutAccount(baseUrl: String, token: String, accountNumber: String, accountHolderName: String, bankCode: String, bankName: String): JSONObject =
+        requestJson(baseUrl, "PUT", "/v1/driver/payout-account",
+            JSONObject().put("accountNumber", accountNumber).put("accountHolderName", accountHolderName).put("bankCode", bankCode).put("bankName", bankName), token)
+
+    suspend fun uploadVerificationDocument(baseUrl: String, token: String, documentType: String, fileName: String, mimeType: String, base64: String, expiryDate: String = ""): JSONObject =
+        requestJson(baseUrl, "POST", "/v1/driver/verification-documents",
+            JSONObject().put("documentType", documentType).put("fileName", fileName).put("mimeType", mimeType).put("base64", base64).put("expiryDate", expiryDate), token)
+
+    suspend fun verificationDocuments(baseUrl: String, token: String): JSONObject =
+        requestJson(baseUrl, "GET", "/v1/driver/verification-documents", token = token)
+
     private suspend fun requestJson(
         baseUrl: String, method: String, path: String,
         payload: JSONObject? = null, token: String? = null
     ): JSONObject = withContext(Dispatchers.IO) {
-        require(baseUrl.startsWith("https://") || baseUrl.startsWith("http://10.0.2.2")) {
+        require(baseUrl.startsWith("https://")) {
             "Configure a secure Chaufr API URL before using account services."
         }
         val connection = (URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
@@ -152,11 +203,20 @@ object ChaufrApi {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val result = if (body.isBlank()) JSONObject() else JSONObject(body)
+            val result = if (body.isBlank()) JSONObject() else runCatching { JSONObject(body) }
+                .getOrElse { JSONObject().put("error", "The Chaufr server returned an unreadable response (HTTP $status).") }
             if (status !in 200..299) {
                 throw IllegalStateException(result.optString("error", "Chaufr account request failed (HTTP $status)"))
             }
             result
+        } catch (error: UnknownHostException) {
+            throw IllegalStateException("Cannot find the Chaufr server. Check the API URL and your internet connection.", error)
+        } catch (error: SocketTimeoutException) {
+            throw IllegalStateException("The Chaufr server took too long to respond. Please try again.", error)
+        } catch (error: ConnectException) {
+            throw IllegalStateException("Cannot connect to the Chaufr server right now. Please try again shortly.", error)
+        } catch (error: IOException) {
+            throw IllegalStateException("Network connection failed while contacting Chaufr. Check your internet connection and retry.", error)
         } finally {
             connection.disconnect()
         }
@@ -168,7 +228,7 @@ object ChaufrApi {
         durationMinutes: Double,
         vehicleCategory: String
     ): JSONObject = withContext(Dispatchers.IO) {
-        require(baseUrl.startsWith("https://") || baseUrl.startsWith("http://10.0.2.2")) {
+        require(baseUrl.startsWith("https://")) {
             "Configure a secure Chaufr API URL before requesting live fares."
         }
         val connection = (URL(baseUrl.trimEnd('/') + "/v1/fare-quotes").openConnection() as HttpURLConnection).apply {

@@ -2,7 +2,7 @@ name: Android app builds
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/payments-payouts-verification, feature/mobile-backend-account-fare-fixes]
     paths:
       - "apps/**"
       - "*.gradle.kts"
@@ -15,6 +15,10 @@ on:
       - "gradle.properties"
       - ".github/workflows/android-build.yml"
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-android:
@@ -45,8 +49,9 @@ jobs:
           gradle-version: 8.9
       - name: Build passenger and driver debug APKs
         env:
-          ORG_GRADLE_PROJECT_chaufrGoogleMapsApiKey: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
-          ORG_GRADLE_PROJECT_chaufrApiBaseUrl: ${{ secrets.CHAUFR_API_BASE_URL }}
+          # UI toggle only; API-side payments remain disabled unless separately approved/configured.
+          ORG_GRADLE_PROJECT_chaufrPaymentsEnabled: ${{ vars.CHAUFR_TEST_PAYMENTS_UI_ENABLED || 'false' }}
+          ORG_GRADLE_PROJECT_chaufrApiBaseUrl: ${{ secrets.CHAUFR_API_BASE_URL || 'https://chaufr-api-staging.onrender.com' }}
           ORG_GRADLE_PROJECT_firebaseApiKey: ${{ secrets.FIREBASE_API_KEY }}
           ORG_GRADLE_PROJECT_firebaseAppId: ${{ secrets.FIREBASE_APP_ID }}
           ORG_GRADLE_PROJECT_firebaseProjectId: ${{ secrets.FIREBASE_PROJECT_ID }}

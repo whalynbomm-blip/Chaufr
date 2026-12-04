@@ -1,0 +1,55 @@
+
+
+## Verification update — 4 December 2026
+
+This section supersedes the older workflow-status snapshots above for branch head `b2283de1e6c7704144725c6d233861e45ab965c1` on `feature/mobile-backend-account-fare-fixes`.
+
+All four required pull-request workflows have now completed successfully on that exact commit:
+- [x] Passenger and driver Android debug APK build — [run 47177994436](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47177994436); artifact `chaufr-android-debug-apks`, ID `15762500954`, size 52,123,593 bytes, SHA-256 `a09cbdd64f679429c8c7ed9fd24223589cd694435593a518910c54ef5f1a9f8b`, expires 3 March 2027.
+- [x] CodeQL JavaScript and Java/Kotlin analysis — [run 47177994589](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47177994589); both analysis jobs succeeded.
+- [x] Fare-engine and PostgreSQL integration tests plus API container build — [run 47177994374](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47177994374); all steps succeeded.
+- [x] API unit tests and Render-path Docker image build — [run 47177994299](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47177994299); both jobs succeeded.
+
+The Android artifact is a debug review build, not a production-signed release. Successful CodeQL workflow execution does not mean there are zero code-scanning alerts. PR #2 still has one current, unresolved Android missing-certificate-pinning review thread at `OpenStreetMapRoutePicker.kt:225` (alert #8). The endpoint is public Nominatim; the existing implementation uses standard HTTPS certificate-authority and hostname validation. Hard-coded certificate pins are intentionally not being added because public endpoint certificate rotation could break address search. This remains a documented security/release review item and must be consciously accepted or addressed before release; it is not being silently marked resolved.
+
+The current PR #2 head remains draft and unmerged. These automated checks do not replace physical-device acceptance, Render staging health verification, Firebase/Twilio credential setup, backup/restore tests, legal review or production release approval.
+
+
+## Scheduled dispatch recovery fix — 4 December 2026
+
+A code-review defect was found in `services/api/src/mobility-service.mjs`: if a scheduled ride's trip transaction committed successfully but the subsequent driver-offer dispatch failed, the catch handler incorrectly marked the scheduled ride as `failed`. That removed it from the retry worker's `dispatched` queue even though its trip already existed.
+
+Fixed on the feature branch:
+- Track whether the trip transaction has committed.
+- If driver-offer creation fails after commit, preserve the scheduled ride as `dispatched` and report `retryPending`; the existing retry worker can safely attempt the offer again.
+- Only roll back and mark the scheduled ride failed when the trip transaction itself did not commit.
+- Added a regression test simulating a dispatch database failure immediately after the trip commit and asserting the committed ride is retained for retry.
+
+Commits: `72fcecd42ea60b995d772b818f7b0d6cffe28603` (fix), `d4ebc88234b9e36eb05fbbb919860ac05fe319d4` (regression test).
+
+Validation status: automated workflows for these new commits have not yet been confirmed. Do not treat this fix as CI-verified until the API test workflow passes.
+
+
+## Follow-up verification and review — 4 December 2026
+
+- API tests and Render-compatible Docker image build passed on commit `48ff621371097b111a661075b9dc3c69a4955cb8` (GitHub Actions run `47310014460`).
+- CodeQL JavaScript analysis passed; Java/Kotlin analysis was still building the Android apps at the time of this check (run `47310014466`). Final security result remains pending.
+- Current PR #2 review-thread snapshot shows the previous certificate-pinning finding on the passenger Nominatim HTTPS calls remains unresolved on the latest head. The older random-number and earlier pinning threads are resolved/outdated. Do not add hard-coded certificate pins to public Nominatim/OSM endpoints without a maintainable rotation strategy; retain normal HTTPS certificate and hostname validation and explicitly review this exception before release.
+- Payment review: the Paystack checkout service checks passenger ownership of a trip before creating a checkout, derives the payable amount from the stored trip, and requires provider-side amount, currency, reference and metadata to match the stored intent before settlement. Payment operations remain disabled by default and require explicit launch approval.
+- Reminder-delivery review: scheduled reminders are marked sent before push delivery is attempted, while the mobility notification wrapper suppresses push exceptions and does not expose delivery status. This can lose a reminder when Firebase delivery fails or no device is registered. No code change was made because a reliable retry requires a persisted claim/lease or notification-outbox design and clear handling for passengers without registered push devices; this should be addressed before relying on push reminders operationally.
+- Map review: passenger MapLibre uses the public OpenFreeMap Liberty style and Nominatim for address lookup, with OSRM routing on the API. The current map style callback handles successful style loading but does not visibly surface a style-load failure in the UI. This is a candidate fix for the previously reported blank-map experience; validate the MapLibre SDK failure callback API and mirror the handling in the driver app before changing it.
+- No Render deployment, production migration, PR merge, live payment activation, or commercial-rule change was performed.
+
+
+## Current branch verification — 4 December 2026 (09:52 UTC)
+
+The latest application/code head `0de1f502f54d6311ca2cdd1135f702939a53c7e0` has completed the following GitHub Actions checks successfully on PR #2:
+
+- [x] API unit tests and Render-compatible Docker build — [run 47310299432](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47310299432); both jobs passed.
+- [x] Fare-engine tests — [run 47310299420](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47310299420); passed.
+- [x] Passenger and driver Android debug APK builds — [run 47310299391](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47310299391); build and artifact upload passed. Artifact `chaufr-android-debug-apks`, ID `15828406917`, size 52,123,591 bytes, SHA-256 `8f7eb9e43805aeb11d3cc1318c12eff97e179c338d24782dbe7a849177ee51c5`, expires 4 March 2027.
+- [x] CodeQL JavaScript and Java/Kotlin analysis — [run 47310299476](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47310299476); both language jobs, SARIF archive steps and GitHub Security uploads passed.
+
+These results supersede the older pending/cancelled workflow notes above for code head `0de1f502f54d6311ca2cdd1135f702939a53c7e0`. CodeQL workflow success means analysis completed and uploaded; it does not mean there are zero alerts. The public Nominatim certificate-pinning recommendation remains a documented review item. The Android artifacts are unsigned debug review builds, not production-signed release APKs.
+
+PR #2 remains draft, open and unmerged. The successful builds do not verify the actual Render service is healthy, that staging secrets/provider credentials are configured, or that the apps work on a physical device. Device acceptance, Render/Supabase live connectivity checks, Firebase/Twilio delivery tests, backup/restore, secure document storage, account recovery, POPIA/legal review and South African e-hailing readiness remain outstanding. Payment activation, production deployment and merging remain gated on explicit owner approval.

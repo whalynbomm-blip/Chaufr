@@ -12,6 +12,8 @@ android {
     targetSdk = 35
     versionCode = 1
     versionName = "0.1.0"
+    val paymentsEnabled = providers.gradleProperty("chaufrPaymentsEnabled").orNull?.toBooleanStrictOrNull() ?: false
+    buildConfigField("boolean", "PAYMENTS_ENABLED", paymentsEnabled.toString())
     buildConfigField("String", "CHAUFR_API_BASE_URL", "\"${providers.gradleProperty("chaufrApiBaseUrl").orNull ?: ""}\"")
     buildConfigField("String", "FIREBASE_API_KEY", "\"${providers.gradleProperty("firebaseApiKey").orNull ?: ""}\"")
     buildConfigField("String", "FIREBASE_APP_ID", "\"${providers.gradleProperty("firebaseAppId").orNull ?: ""}\"")
@@ -23,6 +25,27 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
   }
   kotlinOptions { jvmTarget = "17" }
+  signingConfigs {
+    create("release") {
+      val keystorePath = providers.environmentVariable("CHAUFR_ANDROID_KEYSTORE_PATH").orNull
+      val storePasswordValue = providers.environmentVariable("CHAUFR_ANDROID_KEYSTORE_PASSWORD").orNull
+      val keyAliasValue = providers.environmentVariable("CHAUFR_ANDROID_KEY_ALIAS").orNull
+      val keyPasswordValue = providers.environmentVariable("CHAUFR_ANDROID_KEY_PASSWORD").orNull
+      if (!keystorePath.isNullOrBlank() && !storePasswordValue.isNullOrBlank() &&
+          !keyAliasValue.isNullOrBlank() && !keyPasswordValue.isNullOrBlank()) {
+        storeFile = file(keystorePath)
+        storePassword = storePasswordValue
+        keyAlias = keyAliasValue
+        keyPassword = keyPasswordValue
+      }
+    }
+  }
+  buildTypes {
+    getByName("release") {
+      signingConfig = signingConfigs.getByName("release")
+      isMinifyEnabled = false
+    }
+  }
   buildFeatures { compose = true; buildConfig = true }
 }
 dependencies {
@@ -32,6 +55,7 @@ dependencies {
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
   implementation("com.google.firebase:firebase-messaging:24.1.0")
+  implementation("org.maplibre.gl:android-sdk:11.8.0")
   implementation("androidx.compose.ui:ui")
   implementation("androidx.compose.ui:ui-tooling-preview")
   implementation("androidx.compose.material3:material3")
