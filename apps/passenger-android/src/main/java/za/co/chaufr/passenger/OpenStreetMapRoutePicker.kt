@@ -37,6 +37,7 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.MapView.OnDidFailLoadingMapListener
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.annotations.PolylineOptions
@@ -64,6 +65,7 @@ fun OpenStreetMapRoutePicker(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var mapView by remember { mutableStateOf<MapView?>(null) }
+    var mapFailureListener by remember { mutableStateOf<OnDidFailLoadingMapListener?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var mapError by remember { mutableStateOf("") }
 
@@ -95,6 +97,8 @@ fun OpenStreetMapRoutePicker(
         if (currentState.isAtLeast(Lifecycle.State.RESUMED)) view?.onResume()
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            mapFailureListener?.let { listener -> view?.removeOnDidFailLoadingMapListener(listener) }
+            mapFailureListener = null
             if (lifecycleOwner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
                 if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view?.onPause()
                 if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view?.onStop()
@@ -138,6 +142,12 @@ fun OpenStreetMapRoutePicker(
                     MapView(ctx).also { view ->
                         mapView = view
                         view.onCreate(Bundle())
+                        OnDidFailLoadingMapListener { _ ->
+                            mapError = "The map could not load. Check your connection and try again; address search may still be available."
+                        }.also { listener ->
+                            mapFailureListener = listener
+                            view.addOnDidFailLoadingMapListener(listener)
+                        }
                         view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                         view.getMapAsync { liveMap ->
                             map = liveMap
