@@ -40,6 +40,7 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.MapView.OnDidFailLoadingMapListener
 
 private data class OfferMapPoint(val point: LatLng, val label: String)
 
@@ -55,6 +56,7 @@ fun DriverOfferMap(offer: JSONObject) {
     val hasRouteData = pickup != null || destination != null || routePoints.size > 1
     val hasInternet = remember(context) { offerMapHasInternet(context) }
     var mapView by remember { mutableStateOf<MapView?>(null) }
+    var mapFailureListener by remember { mutableStateOf<OnDidFailLoadingMapListener?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var mapError by remember { mutableStateOf("") }
 
@@ -76,6 +78,12 @@ fun DriverOfferMap(offer: JSONObject) {
                         MapView(ctx).also { view ->
                             mapView = view
                             view.onCreate(Bundle())
+                            OnDidFailLoadingMapListener { _ ->
+                                mapError = "The offer map could not load. Check your connection; pickup and destination details remain available."
+                            }.also { listener ->
+                                mapFailureListener = listener
+                                view.addOnDidFailLoadingMapListener(listener)
+                            }
                             view.layoutParams = ViewGroup.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
                                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -148,6 +156,8 @@ fun DriverOfferMap(offer: JSONObject) {
         if (currentState.isAtLeast(Lifecycle.State.RESUMED)) view?.onResume()
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            mapFailureListener?.let { listener -> view?.removeOnDidFailLoadingMapListener(listener) }
+            mapFailureListener = null
             if (lifecycleOwner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
                 if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view?.onPause()
                 if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view?.onStop()
