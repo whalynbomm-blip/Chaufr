@@ -28,3 +28,14 @@ Fixed on the feature branch:
 Commits: `72fcecd42ea60b995d772b818f7b0d6cffe28603` (fix), `d4ebc88234b9e36eb05fbbb919860ac05fe319d4` (regression test).
 
 Validation status: automated workflows for these new commits have not yet been confirmed. Do not treat this fix as CI-verified until the API test workflow passes.
+
+
+## Follow-up verification and review — 4 December 2026
+
+- API tests and Render-compatible Docker image build passed on commit `48ff621371097b111a661075b9dc3c69a4955cb8` (GitHub Actions run `47310014460`).
+- CodeQL JavaScript analysis passed; Java/Kotlin analysis was still building the Android apps at the time of this check (run `47310014466`). Final security result remains pending.
+- Current PR #2 review-thread snapshot shows the previous certificate-pinning finding on the passenger Nominatim HTTPS calls remains unresolved on the latest head. The older random-number and earlier pinning threads are resolved/outdated. Do not add hard-coded certificate pins to public Nominatim/OSM endpoints without a maintainable rotation strategy; retain normal HTTPS certificate and hostname validation and explicitly review this exception before release.
+- Payment review: the Paystack checkout service checks passenger ownership of a trip before creating a checkout, derives the payable amount from the stored trip, and requires provider-side amount, currency, reference and metadata to match the stored intent before settlement. Payment operations remain disabled by default and require explicit launch approval.
+- Reminder-delivery review: scheduled reminders are marked sent before push delivery is attempted, while the mobility notification wrapper suppresses push exceptions and does not expose delivery status. This can lose a reminder when Firebase delivery fails or no device is registered. No code change was made because a reliable retry requires a persisted claim/lease or notification-outbox design and clear handling for passengers without registered push devices; this should be addressed before relying on push reminders operationally.
+- Map review: passenger MapLibre uses the public OpenFreeMap Liberty style and Nominatim for address lookup, with OSRM routing on the API. The current map style callback handles successful style loading but does not visibly surface a style-load failure in the UI. This is a candidate fix for the previously reported blank-map experience; validate the MapLibre SDK failure callback API and mirror the handling in the driver app before changing it.
+- No Render deployment, production migration, PR merge, live payment activation, or commercial-rule change was performed.
