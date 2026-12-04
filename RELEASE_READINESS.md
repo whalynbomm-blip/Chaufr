@@ -39,3 +39,17 @@ Validation status: automated workflows for these new commits have not yet been c
 - Reminder-delivery review: scheduled reminders are marked sent before push delivery is attempted, while the mobility notification wrapper suppresses push exceptions and does not expose delivery status. This can lose a reminder when Firebase delivery fails or no device is registered. No code change was made because a reliable retry requires a persisted claim/lease or notification-outbox design and clear handling for passengers without registered push devices; this should be addressed before relying on push reminders operationally.
 - Map review: passenger MapLibre uses the public OpenFreeMap Liberty style and Nominatim for address lookup, with OSRM routing on the API. The current map style callback handles successful style loading but does not visibly surface a style-load failure in the UI. This is a candidate fix for the previously reported blank-map experience; validate the MapLibre SDK failure callback API and mirror the handling in the driver app before changing it.
 - No Render deployment, production migration, PR merge, live payment activation, or commercial-rule change was performed.
+
+
+## Current branch verification — 4 December 2026 (09:52 UTC)
+
+The latest application/code head `0de1f502f54d6311ca2cdd1135f702939a53c7e0` has completed the following GitHub Actions checks successfully on PR #2:
+
+- [x] API unit tests and Render-compatible Docker build — [run 47310299432](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47310299432); both jobs passed.
+- [x] Fare-engine tests — [run 47310299420](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47310299420); passed.
+- [x] Passenger and driver Android debug APK builds — [run 47310299391](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47310299391); build and artifact upload passed. Artifact `chaufr-android-debug-apks`, ID `15828406917`, size 52,123,591 bytes, SHA-256 `8f7eb9e43805aeb11d3cc1318c12eff97e179c338d24782dbe7a849177ee51c5`, expires 4 March 2027.
+- [x] CodeQL JavaScript and Java/Kotlin analysis — [run 47310299476](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47310299476); both language jobs, SARIF archive steps and GitHub Security uploads passed.
+
+These results supersede the older pending/cancelled workflow notes above for code head `0de1f502f54d6311ca2cdd1135f702939a53c7e0`. CodeQL workflow success means analysis completed and uploaded; it does not mean there are zero alerts. The public Nominatim certificate-pinning recommendation remains a documented review item. The Android artifacts are unsigned debug review builds, not production-signed release APKs.
+
+PR #2 remains draft, open and unmerged. The successful builds do not verify the actual Render service is healthy, that staging secrets/provider credentials are configured, or that the apps work on a physical device. Device acceptance, Render/Supabase live connectivity checks, Firebase/Twilio delivery tests, backup/restore, secure document storage, account recovery, POPIA/legal review and South African e-hailing readiness remain outstanding. Payment activation, production deployment and merging remain gated on explicit owner approval.
