@@ -89,3 +89,17 @@ PR #2 remains draft, open and unmerged. No production deployment, live staging m
 - Daily activation remains mandatory to go online and to list/access new trip offers; this change does not waive the R30 daily fee or driver verification.
 - Added a regression test for an accepted trip crossing the operating-day boundary.
 - Changes are committed on the feature branch; CI verification is pending.
+
+## Current handoff status — 12 December 2026
+
+This update supersedes older pending/cancelled workflow snapshots above.
+
+- Application code head `f37376cc4650c888bd9bd908036d537ef8bd3258` passed Android debug builds, API/Docker tests, fare-engine tests and CodeQL JavaScript + Java/Kotlin analysis.
+- Debug APK artifact `chaufr-android-debug-apks` (ID `16560017081`) is available from [Android workflow run 48854510874](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510874); it expires 11 March 2027. SHA-256: `745dc2cf19a2f8be6bc96a1c68e40f65d3038ef39aa6f8282f95c9d120893070`.
+- Documentation-only follow-up commit `b3868358e31952a395d061ecad13638b1b1e87e8` passed API tests and Docker build in [run 48900698133](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48900698133). CodeQL JavaScript/Java-Kotlin analysis [run 48900698154](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48900698154) was still in progress at the time of this update.
+- Migration 0032 is present in source control but has not been verified as applied to staging. No staging migration or deployment was performed.
+- One current unresolved CodeQL review thread flags missing certificate pinning for public Nominatim address lookup. The client uses normal HTTPS trust validation; hard-coded pins remain intentionally avoided pending a maintainable endpoint/certificate rotation strategy.
+- Authentication review confirms account email/phone ownership verification and password recovery are not yet implemented. These remain launch dependencies, not features to claim complete.
+- PR #2 remains open, draft and unmerged. No production deployment or live payment activation was performed.
+
+Next owner acceptance work: install both debug APKs on devices, verify staging `/health` and migration ledger, configure Firebase/SMS and protected Android signing secrets, then complete the staging test script. Production still requires independent security, POPIA/legal, backup/restore, operational and South African e-hailing readiness reviews.
