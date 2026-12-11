@@ -507,8 +507,8 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
 
     async getCurrentDriverTrip(driver) {
       requireRole(driver, "driver");
-      const activation = await hasPaidActivation(pool, driver.id);
-      if (!activation) throw activationRequired();
+      // Daily activation gates going online and receiving new offers, not finishing
+      // a trip that was legitimately accepted before the operating day rolled over.
       const result = await pool.query(
         "SELECT t.id, t.passenger_user_id, t.status, t.pickup_label, t.destination_label, t.distance_km, t.duration_minutes, " +
         "t.quoted_total, t.driver_earnings, t.accepted_at, t.started_at, t.fare_snapshot->>'rewardRedemption' AS reward_redemption, " +
