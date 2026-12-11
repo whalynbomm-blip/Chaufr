@@ -26,6 +26,7 @@ The API applies pending SQL migrations in filename order at startup when `DATABA
 - `0029` — idempotently confirms the vehicle-document expiry-date column used by compliance checks.
 - `0030` — enables Row Level Security on every table in the exposed `public` schema. It intentionally creates no direct client policies because mobile apps must access data only through the authenticated Chaufr API.
 - `0031` — revokes all direct table privileges from Supabase `anon` and `authenticated` roles and removes those privileges from future tables created by `postgres`. The API continues using its private server-side PostgreSQL connection.
+- `0032` — adds leased scheduled-reminder delivery claims and attempt tracking so failed push-provider calls can be retried instead of being marked sent prematurely.
 
 ### Migration 0028 deployment check
 
