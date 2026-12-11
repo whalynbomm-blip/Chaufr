@@ -706,3 +706,45 @@ test("reward driver commission request pays 50 percent of platform commission, n
   assert.ok(calls[0].statement.includes("platform_commission"));
   assert.equal(calls[1].params[2], 6);
 });
+
+test("driver can still retrieve an already accepted trip after daily activation expires", async () => {
+  const statements = [];
+  const trip = {
+    id: "123e4567-e89b-12d3-a456-426614174000",
+    passenger_user_id: "passenger-1",
+    status: "accepted",
+    pickup_label: "Pinelands",
+    destination_label: "Cape Town CBD",
+    distance_km: "8.5",
+    duration_minutes: 22,
+    quoted_total: "100.00",
+    driver_earnings: "88.00",
+    accepted_at: "2026-12-10T23:55:00.000Z",
+    started_at: null,
+    reward_redemption: "false",
+    encoded_polyline: null,
+    pickup_location: null,
+    destination_location: null,
+    driver_latitude: null,
+    driver_longitude: null,
+    last_seen_at: null,
+    scheduled_for: null,
+  };
+  const pool = {
+    async query(sql) {
+      const statement = String(sql);
+      statements.push(statement);
+      if (statement.includes("FROM trips t LEFT JOIN scheduled_rides")) {
+        return { rowCount: 1, rows: [trip] };
+      }
+      throw new Error("Unexpected query: " + statement);
+    },
+    connect: async () => { throw new Error("Transaction not expected"); },
+  };
+  const service = createTripService(pool, { dailyActivationFee: 30 });
+  const result = await service.getCurrentDriverTrip({ id: "driver-1", role: "driver" });
+  assert.equal(result.trip.tripId, trip.id);
+  assert.equal(result.trip.status, "accepted");
+  assert.equal(statements.length, 1);
+  assert.equal(statements.some((sql) => sql.includes("driver_daily_activations")), false);
+});
