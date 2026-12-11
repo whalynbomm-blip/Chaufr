@@ -28,7 +28,7 @@ No Google Maps or Google Routes key is required by the current MapLibre implemen
 - API unit and PostgreSQL integration test suite runs in GitHub Actions.
 - CI builds the API Docker image.
 - Android workflow builds passenger and driver debug APKs and uploads a combined artifact.
-- PostgreSQL migrations apply in filename order at API startup under an advisory lock, through migration 0031. Migration 0031 revokes direct table privileges from Supabase client roles; the private API database connection remains the application access path.
+- PostgreSQL migrations apply in filename order at API startup under an advisory lock. Migration 0031 revokes direct table privileges from Supabase client roles; the private API database connection remains the application access path. Migration 0032 is committed in the repository but its application to staging is not verified; do not assume it has run.
 - Migration 0028 stops if a driver has multiple active trips; resolve any such records through an authorised review rather than automatic cancellation or reassignment.
 
 ## Manual staging test script — owner must execute
@@ -49,8 +49,8 @@ No Google Maps or Google Routes key is required by the current MapLibre implemen
 - Install the latest passenger and driver APKs on separate supported Android phones.
 - Verify location, notification and foreground-service permissions, battery optimisation behaviour, map tiles/routes and push token registration.
 - Complete the test script above and record screenshots/logs with personal data redacted.
-- APKs from CI are debug builds for testing only; a signed release build requires protected signing secrets and final release configuration.
+- APKs from CI are debug builds for testing only. Current successful debug artifact: [Android build run 48854510874](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510874), artifact ID `16560017081`, expires 11 March 2027. A signed release build requires the owner's protected signing secrets.
 
 ## Items that cannot be completed by repository changes alone
 
-The owner must create/connect the free Render and Supabase projects, enter the database URI in Render's private settings, copy the HTTPS API URL into the protected Android CI configuration, and physically test both apps. No credentials are requested in chat. Production later requires paid reliable hosting, database backups/restore, monitoring, legal and POPIA review, production secrets, provider approvals and complete acceptance testing.
+The owner must verify the existing Render and Supabase staging configuration, confirm the HTTPS API URL used by Android CI, configure protected Android signing secrets, and physically test both apps. No credentials are requested in chat. Production later requires paid reliable hosting, database backups/restore, monitoring, legal and POPIA review, production secrets, provider approvals and complete acceptance testing.
