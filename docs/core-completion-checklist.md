@@ -1,6 +1,6 @@
 # Chaufr core completion checklist
 
-Status updated 3 December 2026 on `feature/mobile-backend-account-fare-fixes` at head `7102f7f4773fc5ae94888deb26c3c3decd5d3569`. Newer branch commits have not yet completed all CI checks. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
+Status updated 12 December 2026 on `feature/mobile-backend-account-fare-fixes` at head `f37376cc4650c888bd9bd908036d537ef8bd3258`. The current head passed API/Docker, fare-engine, Android debug build and CodeQL workflows on 11 December 2026. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
 
 Payment gateway activation is deliberately reserved for the final stage. Android builds default to `chaufrPaymentsEnabled=false`; server payments remain disabled unless separately and explicitly configured.
 
@@ -61,7 +61,8 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [x] Passenger history includes persisted payment status.
 - [x] Scheduled reminder persistence and dispatch.
 - [x] Bounded process-local rate-limit storage and initial authentication/security review.
-- [x] Migrations through 0031 applied to connected Supabase staging.
+- [x] Migrations through 0031 applied to connected Supabase staging (historical verification).
+- [ ] Migration 0032 (`scheduled_reminder_delivery_retry`) is committed but staging application has not been verified; apply only after owner approval and confirm the migration ledger.
 - [x] RLS enabled on all 37 public tables; direct table grants to `anon`, `authenticated` and `PUBLIC` revoked.
 - [ ] Finish account recovery and phone/email ownership verification.
 - [ ] Add shared/distributed rate limiting, production monitoring and stronger operational abuse controls.
@@ -75,10 +76,10 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [ ] Configure optional Twilio credentials and test emergency SMS delivery to non-Chaufr contacts.
 
 ## 9. Automated verification
-- [ ] API unit tests and Docker image — latest run [47171661067](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171661067) queued for head `7102f7f`; includes a regression test preventing owner verification until both driver licence and selfie are approved.
-- [x] Fare-engine tests — passed on the latest fare/API code head in PR run [47171188957](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171188957).
-- [ ] Passenger and driver Android debug builds — retry [47171189029](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171189029) was still running at last check. This run includes the latest Android source commit `07cd7ca`; later commit `7102f7f` changes API tests only. Older debug artifact 15755944551 is from a prior verified commit.
-- [ ] CodeQL Java/Kotlin and JavaScript — latest run [47171661152](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47171661152) is pending on head `7102f7f`; JavaScript and Java/Kotlin status must both be checked.
+- [x] API unit tests and Docker image — current head passed: [48854510849](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510849).
+- [x] Fare-engine tests — current head passed: [48854510839](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510839).
+- [x] Passenger and driver Android debug builds — current head passed and uploaded artifact [16560017081](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510874) (artifact expires 11 March 2027; SHA-256 `745dc2cf19a2f8be6bc96a1c68e40f65d3038ef39aa6f8282f95c9d120893070`). These are debug/test APKs, not signed production releases.
+- [x] CodeQL Java/Kotlin and JavaScript — current head passed: [48854510816](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510816). Workflow success does not mean there are zero security alerts.
 - [ ] Two Android missing-certificate-pinning recommendations remain on public Nominatim calls; standard HTTPS CA/hostname validation is used, with no trust-all TLS. Hardcoded pins are intentionally avoided for the public endpoint because certificate rotation could break address lookup. Keep this as a documented release review item; successful workflow completion is not a claim of zero alerts.
 - [ ] Complete end-to-end passenger-to-driver staging tests, concurrency/failure-path tests and physical Android acceptance.
 
