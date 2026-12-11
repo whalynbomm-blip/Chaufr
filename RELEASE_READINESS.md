@@ -118,3 +118,20 @@ Fresh GitHub Actions results for this exact head:
 The current review-thread snapshot has one unresolved, non-outdated CodeQL Android missing-certificate-pinning finding at `OpenStreetMapRoutePicker.kt` (public Nominatim address lookup). The client uses standard HTTPS CA and hostname validation. Do not add static pins to this public endpoint without a maintainable certificate-rotation plan; keep the issue explicitly open for release review. Older duplicate findings and the biased-randomness finding are resolved/outdated.
 
 The new debug artifact is for physical testing only and is not a signed production release. PR #2 remains open, draft and unmerged. No deployment, staging migration, production release or payment activation was performed. Existing owner acceptance gates remain: device testing, staging health and migration-ledger verification, Firebase/Twilio setup and delivery tests, signed-release secrets, account recovery and email/phone verification, backup/restore, independent security review, POPIA/legal and South African e-hailing readiness.
+
+
+## Latest verification — 12 December 2026 (01:55 SAST)
+
+Branch head: `321902fad4a7c7b42f0bdb13c08760ca022a8fc3`.
+
+All four pull-request workflows have now completed successfully on this exact head:
+- [x] API tests and Docker image — [run 48901288544](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48901288544).
+- [x] Fare engine tests — [run 48901288480](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48901288480).
+- [x] Passenger and driver Android debug builds — [run 48901288483](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48901288483).
+- [x] CodeQL JavaScript and Java/Kotlin analysis — [run 48901288534](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48901288534); both language jobs completed successfully and uploaded analysis results.
+
+The latest Android debug artifact is ID `16584406303` from run `48900943259` (SHA-256 `ad4fe222bff227aefe66d187e14ce108edb8ff22d11def63f25dc9d12089316`, expires 11 March 2027). It predates this documentation commit but contains the same application code; it is unsigned and intended for device testing only.
+
+The current PR review still has one unresolved, non-outdated CodeQL recommendation for missing certificate pinning on public Nominatim address lookup in `OpenStreetMapRoutePicker.kt`. The implementation enforces HTTPS, exact hostname and port, rejects redirects, applies bounded timeouts, checks response status and validates returned coordinates. Android's standard CA and hostname validation remain enabled. Static certificate pins are deliberately not added to a public endpoint without a maintainable certificate-rotation strategy. Keep this item open for explicit security review; successful CodeQL workflow completion does not mean zero alerts.
+
+PR #2 remains draft, open, unmerged and currently reported mergeable. No deployment, staging migration, production release or live payment activation was performed. Migration 0032 remains unverified as applied to staging. Device acceptance, live staging health/migration-ledger verification, Firebase/Twilio configuration and delivery tests, signed-release secrets, account recovery and email/phone verification, backup/restore, independent security review, POPIA/legal and South African e-hailing readiness remain outstanding.
