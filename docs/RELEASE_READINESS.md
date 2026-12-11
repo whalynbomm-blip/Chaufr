@@ -2,36 +2,52 @@
 
 Status: staging work in progress. This checklist is not a production approval.
 
+## Verified on the current application code
+
+- Passenger and driver Android debug APKs built successfully on commit `f37376cc4650c888bd9bd908036d537ef8bd3258`: [GitHub Actions run 48854510874](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510874). Artifact: `chaufr-android-debug-apks`, ID `16560017081`, expires 11 March 2027. SHA-256: `745dc2cf19a2f8be6bc96a1c68e40f65d3038ef39aa6f8282f95c9d120893070`.
+- API tests and Docker build passed on that commit: [run 48854510849](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510849).
+- Fare-engine tests passed on that commit: [run 48854510839](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510839).
+- CodeQL JavaScript and Java/Kotlin passed on that commit: [run 48854510816](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510816).
+- The subsequent documentation-only head is `b3868358e31952a395d061ecad13638b1b1e87e8`. API tests and Docker passed on it: [run 48900698133](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48900698133). CodeQL run [48900698154](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48900698154) was still running at the time of this update.
+- These are debug APKs for owner testing, not signed production releases. Successful CodeQL workflow completion does not imply zero alerts. One current unresolved CodeQL review thread concerns certificate pinning on public Nominatim address lookup; do not add brittle hard-coded pins without a maintainable certificate-rotation strategy.
+
 ## Implemented in repository
+
 - Passenger and Driver Android apps, API routes and owner web dashboard.
-- Fare rules, trip workflow, rewards, scheduled rides, safety reports and support endpoints.
-- Payment checkout/verification/webhook integration (Paystack code present; payment flag off by default).
-- Paystack configuration validates mode/key pairing and blocks live enablement without explicit approval.
-- CI runs API tests, fare tests, Android builds, Docker image build and CodeQL.
+- Fare rules, trip lifecycle, rewards, scheduled rides, Safety Shield reports and support endpoints.
+- Paystack checkout/verification/webhook integration; payment activation remains disabled by default.
+- Manual owner approval for driver documents; public registration cannot create owner accounts.
+- PostgreSQL migrations through 0032 in source control; migration 0032 adds leased retryable scheduled-reminder delivery.
+- RLS enabled on all 37 public tables and direct client table grants revoked by migration 0031 (historical staging verification).
+- CI for API tests, fare tests, Android builds, Docker image and CodeQL.
 
-## Must complete before staging testing
-- Create Render API staging service and configure secrets through Render only.
-- Provision staging PostgreSQL, run migrations, verify backups and database health.
-- Add staging API base URL as GitHub Actions secret and produce APKs with the staging URL.
-- Add test-mode Paystack API secret and webhook signing secret to Render; keep payments disabled until endpoint health and webhook verification are checked.
-- Configure Test Mode webhook URL `https://<render-host>/v1/webhooks/paystack`.
-- Test checkout, webhook ping, successful/failed payment, duplicate webhook, refund workflow and driver activation with test credentials.
-- Configure Firebase push and SMS provider for staging, then test verification and notifications.
-- Verify account verification/ownership flow (email/phone verification is not yet confirmed as complete).
-- Bootstrap first owner account through the one-time guarded script; follow `services/api/OWNER_BOOTSTRAP.md`.
-- Confirm driver document review, owner access provisioning and secure document storage.
+## Remaining before staging acceptance
 
-## Must complete before production
-- Owner approval, business/payment-provider review and live-mode approval.
-- POPIA privacy notice, consent, retention/deletion and incident response.
-- Independent security review; confirm owner account provisioning and recovery, email/phone ownership verification, abuse/rate limiting and access controls.
-- Physical Android device testing on supported OS versions and permission/battery/background behavior.
-- Confirm SOS limitations and emergency support procedures; Chaufr SOS is not a replacement for emergency services.
-- Verify payout destination ownership and all transfer/refund controls, reconciliation, idempotency and dispute handling.
-- Production backups, monitoring, alerting, incident procedures and support operations.
-- Review third-party map/geocoding/routing provider policies and quotas.
+- Owner verifies Render and Supabase staging configuration and `/health` database connectivity.
+- Confirm the deployed database migration ledger. Migration 0032 is committed but its application to staging is not verified; apply only during an approved staging deployment.
+- Verify staging API URL used by Android builds and keep all test data synthetic.
+- Configure Firebase credentials and test passenger/driver push delivery.
+- Configure optional SMS provider and test verification/emergency notification behavior.
+- Securely provision the owner account and verify document access boundaries.
+- Test account ownership verification and account recovery; these are not yet implemented in the reviewed authentication service.
+- Test scheduled dispatch, reminders, recurring rides and recovery behavior in staging.
+- Install and physically test both debug APKs on supported Android devices, including location, background GPS, notifications, map rendering, route refresh and network interruption.
+- Verify backup/restore approach; do not assume free-tier automatic backups exist.
+
+## Remaining before production
+
+- Signed passenger and driver release APKs. Owner must generate and store the Android keystore and configure protected GitHub Actions secrets: `CHAUFR_ANDROID_KEYSTORE_BASE64`, `CHAUFR_ANDROID_KEYSTORE_PASSWORD`, `CHAUFR_ANDROID_KEY_ALIAS`, and `CHAUFR_ANDROID_KEY_PASSWORD`.
+- Shared/distributed rate limiting, trusted-proxy policy, monitoring, alerting and operational abuse testing.
+- Independent security review, role-boundary/IDOR testing, owner recovery and secure document-storage/retention review.
+- POPIA privacy notice, consent, retention/deletion, data-subject request and incident-response approval.
+- Reliable production hosting, managed backups and restore drill, support operations, and compliant map/geocoding/routing capacity.
+- South African e-hailing/legal and payment-provider readiness review.
+- Full end-to-end acceptance, owner approval and launch decision.
 
 ## Deployment boundaries
-- Current PR is draft and unmerged; do not merge without explicit owner approval.
-- No Render deployment or live Paystack connection is claimed.
-- Live payments, refunds and driver payouts stay disabled until their separate approval and testing gates pass.
+
+- PR #2 remains draft, open and unmerged.
+- Do not merge, deploy production, apply staging migrations, or activate live payments without the owner's explicit approval.
+- Paystack and driver payouts remain disabled until separate sandbox verification and launch approval.
+- Preserve approved Chaufr commercial rules: R30 daily driver activation, 12% standard trip commission, 5% reward-ride commission, and 50% of reward-ride platform commission paid to the driver.
+- SOS is not an emergency dispatch service.
