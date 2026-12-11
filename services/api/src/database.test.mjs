@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyMigrations } from "./database.mjs";
+import { applyMigrations, databaseTlsEnabled } from "./database.mjs";
+
+test("database connections require TLS in production and allow explicit staging TLS", () => {
+  assert.equal(databaseTlsEnabled({ NODE_ENV: "production", DB_SSL: "false" }), true);
+  assert.equal(databaseTlsEnabled({ NODE_ENV: "production" }), true);
+  assert.equal(databaseTlsEnabled({ NODE_ENV: "test", DB_SSL: "true" }), true);
+  assert.equal(databaseTlsEnabled({ NODE_ENV: "test" }), false);
+});
 
 const databaseUrl = process.env.DATABASE_URL;
 
