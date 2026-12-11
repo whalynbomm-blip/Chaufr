@@ -62,7 +62,10 @@ export function createMobilityService(pool, routesService, pushService = null, s
   const notify = async (userId, title, body, data) => {
     if (!pushService || !userId) return false;
     try {
-      return (await pushService.sendToUser(userId, { title, body, data })) !== false;
+      const delivery = await pushService.sendToUser(userId, { title, body, data });
+      // The push service returns skipped=true when Firebase is unavailable or
+      // the passenger has no registered device. Those are not deliveries.
+      return delivery === true || delivery?.success === true || Number(delivery?.sent) > 0;
     } catch {
       // Notification delivery is best-effort for safety actions. Callers that
       // need retries (such as scheduled reminders) can inspect this result.
