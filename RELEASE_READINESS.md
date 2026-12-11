@@ -103,3 +103,18 @@ This update supersedes older pending/cancelled workflow snapshots above.
 - PR #2 remains open, draft and unmerged. No production deployment or live payment activation was performed.
 
 Next owner acceptance work: install both debug APKs on devices, verify staging `/health` and migration ledger, configure Firebase/SMS and protected Android signing secrets, then complete the staging test script. Production still requires independent security, POPIA/legal, backup/restore, operational and South African e-hailing readiness reviews.
+
+
+## Latest branch verification — 12 December 2026
+
+Branch head: `5cdbf49adbfd5e141596cdfb1c45c4c5f6bf1eae`.
+
+Fresh GitHub Actions results for this exact head:
+- [x] API tests and Docker image — [run 48900943327](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48900943327), completed successfully.
+- [x] Fare engine tests — [run 48900943197](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48900943197), completed successfully.
+- [x] Passenger and driver Android debug builds — [run 48900943259](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48900943259), completed successfully. Artifact `chaufr-android-debug-apks`, ID `16584406303`, 52,125,401 bytes, expires 11 March 2027; SHA-256 `ad4fe222bff227aefe66d187e14ce108edb8ff22d11def63f25dc9d12089316`.
+- [ ] CodeQL — [run 48900943303](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48900943303): JavaScript analysis and GitHub Security upload succeeded; Java/Kotlin analysis is still running. Do not mark the overall CodeQL workflow complete until that job finishes.
+
+The current review-thread snapshot has one unresolved, non-outdated CodeQL Android missing-certificate-pinning finding at `OpenStreetMapRoutePicker.kt` (public Nominatim address lookup). The client uses standard HTTPS CA and hostname validation. Do not add static pins to this public endpoint without a maintainable certificate-rotation plan; keep the issue explicitly open for release review. Older duplicate findings and the biased-randomness finding are resolved/outdated.
+
+The new debug artifact is for physical testing only and is not a signed production release. PR #2 remains open, draft and unmerged. No deployment, staging migration, production release or payment activation was performed. Existing owner acceptance gates remain: device testing, staging health and migration-ledger verification, Firebase/Twilio setup and delivery tests, signed-release secrets, account recovery and email/phone verification, backup/restore, independent security review, POPIA/legal and South African e-hailing readiness.
