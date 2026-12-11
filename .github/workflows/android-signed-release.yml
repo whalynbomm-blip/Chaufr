@@ -58,9 +58,27 @@ jobs:
           CHAUFR_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.CHAUFR_ANDROID_KEYSTORE_PASSWORD }}
           CHAUFR_ANDROID_KEY_ALIAS: ${{ secrets.CHAUFR_ANDROID_KEY_ALIAS }}
           CHAUFR_ANDROID_KEY_PASSWORD: ${{ secrets.CHAUFR_ANDROID_KEY_PASSWORD }}
-          ORG_GRADLE_PROJECT_chaufrApiBaseUrl: ${{ secrets.CHAUFR_API_BASE_URL || 'https://chaufr-api-staging.onrender.com' }}
+          ORG_GRADLE_PROJECT_chaufrApiBaseUrl: ${{ secrets.CHAUFR_API_BASE_URL || 'https://chaufr.onrender.com' }}
           ORG_GRADLE_PROJECT_chaufrPaymentsEnabled: "false"
-        run: gradle :apps:passenger-android:assembleRelease :apps:driver-android:assembleRelease
+        shell: bash
+        run: |
+          set +e
+          for attempt in 1 2 3; do
+            echo "Signed Android build attempt ${attempt}/3"
+            gradle :apps:passenger-android:assembleRelease :apps:driver-android:assembleRelease 2>&1 | tee /tmp/chaufr-android-release-build.log
+            status=${PIPESTATUS[0]}
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ] && grep -Eiq 'status code (429|5[0-9][0-9])|429 Too Many Requests|502 Bad Gateway|503 Service Unavailable|504 Gateway' /tmp/chaufr-android-release-build.log; then
+              delay=$((attempt * 30))
+              echo "Transient Maven/repository HTTP failure; retrying in ${delay}s."
+              sleep "$delay"
+              continue
+            fi
+            exit "$status"
+          done
+          exit 1
       - name: Upload signed APKs
         uses: actions/upload-artifact@v4
         with:
