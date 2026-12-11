@@ -53,3 +53,31 @@ The latest application/code head `0de1f502f54d6311ca2cdd1135f702939a53c7e0` has 
 These results supersede the older pending/cancelled workflow notes above for code head `0de1f502f54d6311ca2cdd1135f702939a53c7e0`. CodeQL workflow success means analysis completed and uploaded; it does not mean there are zero alerts. The public Nominatim certificate-pinning recommendation remains a documented review item. The Android artifacts are unsigned debug review builds, not production-signed release APKs.
 
 PR #2 remains draft, open and unmerged. The successful builds do not verify the actual Render service is healthy, that staging secrets/provider credentials are configured, or that the apps work on a physical device. Device acceptance, Render/Supabase live connectivity checks, Firebase/Twilio delivery tests, backup/restore, secure document storage, account recovery, POPIA/legal review and South African e-hailing readiness remain outstanding. Payment activation, production deployment and merging remain gated on explicit owner approval.
+
+## Current verification and outstanding decisions — 11 December 2026
+
+Branch head at the time of this update: `df0b7b1fec59af1847f0f4ca829288aaa13d92ab`.
+
+### Scheduled reminder delivery retry
+
+- Added migration `0032_scheduled_reminder_delivery_retry.sql` with a reminder claim timestamp and attempt counter.
+- Reminder workers claim due rows with `FOR UPDATE SKIP LOCKED`, only mark a reminder sent after the push service reports at least one successful delivery, and release the claim after a failed or skipped delivery so a later worker tick can retry.
+- Added regression coverage for provider exceptions, successful delivery, and users with no registered push device.
+- Delivery is at-least-once: if a provider accepts a notification but its response is lost, a later retry may produce a duplicate. This is preferable to silently losing a reminder, but an idempotent notification-outbox/provider design would be needed to guarantee stronger delivery semantics.
+- Migration 0032 has been committed to the feature branch; it has not been confirmed as applied to the live staging database. Apply it through the normal migration process during an approved staging deployment.
+
+### CI for current branch head
+
+- [x] API tests and Docker image — [run 48852922722](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48852922722).
+- [x] Fare-engine tests — [run 48852922958](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48852922958).
+- [x] CodeQL JavaScript analysis — [run 48852922781](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48852922781) (Java/Kotlin analysis was still running at the time of this update).
+- [ ] Android passenger/driver build — [run 48852922669](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48852922669) (still running at the time of this update).
+- CodeQL completion does not imply zero security alerts. The documented public Nominatim certificate-pinning review item remains open.
+
+### Reward-ride commission rule requires owner confirmation
+
+The current `requestRewardDriverCommission` implementation calculates the driver's reward-ride commission request as 50% of `driver_earnings`. The previously approved business wording says the driver receives 50% of platform earnings from reward rides. Those are different calculation bases. Do not change the calculation or approve reward-ride payouts until the owner confirms which amount is intended. This is a business-rule clarification, not a CI failure.
+
+### Release gates unchanged
+
+PR #2 remains draft, open and unmerged. No production deployment, live staging migration, payment activation, or commercial-rule change was made. Physical-device acceptance, live staging verification, Firebase/Twilio setup and delivery tests, backup/restore checks, signed release credentials, and South African legal/compliance review remain outstanding.
