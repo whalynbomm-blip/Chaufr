@@ -81,3 +81,11 @@ The reward-ride commission request now uses 50% of the trip's `platform_commissi
 ### Release gates unchanged
 
 PR #2 remains draft, open and unmerged. No production deployment, live staging migration, payment activation, or commercial-rule change was made. Physical-device acceptance, live staging verification, Firebase/Twilio setup and delivery tests, backup/restore checks, signed release credentials, and South African legal/compliance review remain outstanding.
+
+### Driver trip continuity after daily activation rollover — 11 December 2026
+
+- Review found that `getCurrentDriverTrip` required a paid activation for the current South African operating date. If a driver accepted a trip before midnight and the trip remained active after midnight, the driver could be blocked from retrieving the active trip and completing it.
+- Removed the current-day activation check from the active-trip retrieval endpoint. It remains restricted to the authenticated driver's own active trip.
+- Daily activation remains mandatory to go online and to list/access new trip offers; this change does not waive the R30 daily fee or driver verification.
+- Added a regression test for an accepted trip crossing the operating-day boundary.
+- Changes are committed on the feature branch; CI verification is pending.
