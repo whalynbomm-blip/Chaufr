@@ -266,7 +266,7 @@ test("scheduled reminders are marked sent only after push delivery succeeds", as
     },
   };
   const result = await createMobilityService(pool, null, {
-    async sendToUser() { return { success: true }; },
+    async sendToUser() { return { sent: 1, failed: 0 }; },
   }).processDueScheduledRides();
   assert.equal(result.remindersAttempted, 1);
   assert.equal(result.remindersSent, 1);
@@ -274,4 +274,27 @@ test("scheduled reminders are marked sent only after push delivery succeeds", as
   assert.ok(sent);
   assert.equal(sent.params[0], "reminder-delivered");
   assert.equal(sent.params[1], claimTime);
+});
+
+
+test("scheduled reminder is not marked sent when Firebase has no configured device", async () => {
+  const claimTime = new Date("2026-12-11T10:00:00.000Z");
+  const statements = [];
+  const pool = {
+    async query(sql) {
+      const query = String(sql);
+      statements.push(query);
+      if (query.startsWith("WITH due_reminders")) return {
+        rowCount: 1,
+        rows: [{ id: "reminder-no-device", passenger_user_id: passengerId, scheduled_for: new Date("2026-12-11T10:25:00.000Z"), pickup_label: "Pinelands", destination_label: "CBD", reminder_claimed_at: claimTime }],
+      };
+      return { rowCount: 1, rows: [] };
+    },
+  };
+  const result = await createMobilityService(pool, null, {
+    async sendToUser() { return { sent: 0, skipped: true, reason: "no_registered_devices" }; },
+  }).processDueScheduledRides();
+  assert.equal(result.remindersSent, 0);
+  assert.ok(statements.some(sql => sql.startsWith("UPDATE scheduled_rides SET reminder_claimed_at=NULL")));
+  assert.ok(!statements.some(sql => sql.startsWith("UPDATE scheduled_rides SET reminder_sent_at=now()")));
 });
