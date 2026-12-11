@@ -74,9 +74,9 @@ Branch head at the time of this update: `df0b7b1fec59af1847f0f4ca829288aaa13d92a
 - [ ] Android passenger/driver build — [run 48852922669](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48852922669) (still running at the time of this update).
 - CodeQL completion does not imply zero security alerts. The documented public Nominatim certificate-pinning review item remains open.
 
-### Reward-ride commission rule requires owner confirmation
+### Reward-ride commission calculation corrected
 
-The current `requestRewardDriverCommission` implementation calculates the driver's reward-ride commission request as 50% of `driver_earnings`. The previously approved business wording says the driver receives 50% of platform earnings from reward rides. Those are different calculation bases. Do not change the calculation or approve reward-ride payouts until the owner confirms which amount is intended. This is a business-rule clarification, not a CI failure.
+The reward-ride commission request now uses 50% of the trip's `platform_commission`, matching the approved rule that the driver receives half of platform earnings from reward rides. It no longer calculates the share from `driver_earnings`. A regression test verifies a platform commission of R12 produces a driver request of R6. This change affects only the reward-ride commission request calculation; the standard 12% trip commission and other commercial rules are unchanged.
 
 ### Release gates unchanged
 
