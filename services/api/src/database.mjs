@@ -46,9 +46,15 @@ export async function applyMigrations(pool, directory = migrationsDirectory) {
   }
 }
 
+export function databaseTlsEnabled(env = process.env) {
+  // Production database traffic must always use certificate-validated TLS.
+  // DB_SSL=true also enables TLS for staging/development; production cannot opt out.
+  return env.NODE_ENV === "production" || env.DB_SSL === "true";
+}
+
 export async function connectDatabase({
   connectionString = process.env.DATABASE_URL,
-  ssl = process.env.DB_SSL === "true",
+  ssl = databaseTlsEnabled(),
 } = {}) {
   if (!connectionString) throw new TypeError("DATABASE_URL is required");
   const { Pool } = await import("pg");
