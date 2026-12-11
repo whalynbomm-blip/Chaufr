@@ -60,8 +60,13 @@ function fareSnapshot(payload) {
 
 export function createMobilityService(pool, routesService, pushService = null, smsSender = null) {
   const notify = async (userId, title, body, data) => {
-    if (pushService && userId) {
-      try { await pushService.sendToUser(userId, { title, body, data }); } catch { /* notification failure must not block safety action */ }
+    if (!pushService || !userId) return false;
+    try {
+      return (await pushService.sendToUser(userId, { title, body, data })) !== false;
+    } catch {
+      // Notification delivery is best-effort for safety actions. Callers that
+      // need retries (such as scheduled reminders) can inspect this result.
+      return false;
     }
   };
   async function createTripFromPayload(client, passengerId, payload) {
@@ -160,18 +165,38 @@ export function createMobilityService(pool, routesService, pushService = null, s
         "WHERE r.status='active' AND EXTRACT(ISODOW FROM d.day)=ANY(r.weekdays) AND ((d.day::date + r.local_time) AT TIME ZONE r.timezone)>now()+interval '15 minutes' " +
         "ON CONFLICT (recurring_rule_id,scheduled_for) WHERE recurring_rule_id IS NOT NULL DO NOTHING"
       );
+      // Claim reminders with a short lease, then mark them sent only after
+      // the push provider confirms delivery. Failed attempts release the claim
+      // so a later worker tick can retry instead of silently losing the alert.
       const reminders = await pool.query(
         "WITH due_reminders AS (SELECT id FROM scheduled_rides WHERE status='scheduled' AND reminder_sent_at IS NULL " +
+        "AND (reminder_claimed_at IS NULL OR reminder_claimed_at < now()-interval '5 minutes') " +
         "AND scheduled_for > now() + interval '2 minutes' AND scheduled_for <= now() + interval '32 minutes' " +
         "ORDER BY scheduled_for LIMIT $1 FOR UPDATE SKIP LOCKED) " +
-        "UPDATE scheduled_rides s SET reminder_sent_at=now(),updated_at=now() FROM due_reminders d WHERE s.id=d.id " +
-        "RETURNING s.id,s.passenger_user_id,s.scheduled_for,s.pickup_label,s.destination_label",
+        "UPDATE scheduled_rides s SET reminder_claimed_at=now(),reminder_attempt_count=reminder_attempt_count+1,updated_at=now() " +
+        "FROM due_reminders d WHERE s.id=d.id " +
+        "RETURNING s.id,s.passenger_user_id,s.scheduled_for,s.pickup_label,s.destination_label,s.reminder_claimed_at",
         [limit],
       );
+      let remindersSent = 0;
       for (const ride of reminders.rows) {
-        await notify(ride.passenger_user_id,"Your Chaufr pickup is coming up",
+        const delivered = await notify(ride.passenger_user_id,"Your Chaufr pickup is coming up",
           "Your scheduled pickup is approaching. Please be ready at " + ride.pickup_label + ".",
           {type:"scheduled_ride_reminder",scheduleId:ride.id,scheduledFor:ride.scheduled_for});
+        if (delivered) {
+          const marked = await pool.query(
+            "UPDATE scheduled_rides SET reminder_sent_at=now(),reminder_claimed_at=NULL,updated_at=now() " +
+            "WHERE id=$1 AND reminder_sent_at IS NULL AND reminder_claimed_at=$2",
+            [ride.id,ride.reminder_claimed_at],
+          );
+          if (marked.rowCount) remindersSent += 1;
+        } else {
+          await pool.query(
+            "UPDATE scheduled_rides SET reminder_claimed_at=NULL,updated_at=now() " +
+            "WHERE id=$1 AND reminder_sent_at IS NULL AND reminder_claimed_at=$2",
+            [ride.id,ride.reminder_claimed_at],
+          );
+        }
       }
       // A scheduled ride can be committed successfully while the dispatch
       // attempt is interrupted by a process restart or a temporary DB/provider
@@ -239,7 +264,7 @@ export function createMobilityService(pool, routesService, pushService = null, s
           }
         } finally { client.release(); }
       }
-      return { processed:dispatched.length,remindersSent:reminders.rowCount,recoveredDispatches:recovered.rowCount??recovered.rows.length,retriedDispatches,dispatched };
+      return { processed:dispatched.length,remindersSent,remindersAttempted:reminders.rows.length,recoveredDispatches:recovered.rowCount??recovered.rows.length,retriedDispatches,dispatched };
     },
 
     async addTrustedContact(user,input={}) {

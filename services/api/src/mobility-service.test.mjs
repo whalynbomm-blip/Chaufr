@@ -224,3 +224,54 @@ test("scheduled ride remains dispatched for retry when driver-offer creation fai
   assert.ok(!clientCalls.includes("ROLLBACK"));
   assert.ok(!poolCalls.some((sql) => sql.startsWith("UPDATE scheduled_rides SET status='failed'")));
 });
+
+
+test("scheduled reminder delivery failure releases its claim for a later retry", async () => {
+  const claimTime = new Date("2026-12-11T10:00:00.000Z");
+  const statements = [];
+  const pool = {
+    async query(sql, params = []) {
+      const query = String(sql);
+      statements.push({ query, params });
+      if (query.startsWith("WITH due_reminders")) return {
+        rowCount: 1,
+        rows: [{ id: "reminder-retry", passenger_user_id: passengerId, scheduled_for: new Date("2026-12-11T10:25:00.000Z"), pickup_label: "Pinelands", destination_label: "CBD", reminder_claimed_at: claimTime }],
+      };
+      if (query.startsWith("UPDATE scheduled_rides SET reminder_claimed_at=NULL")) return { rowCount: 1, rows: [] };
+      return { rowCount: 0, rows: [] };
+    },
+  };
+  const result = await createMobilityService(pool, null, {
+    async sendToUser() { throw new Error("push provider unavailable"); },
+  }).processDueScheduledRides();
+  assert.equal(result.remindersAttempted, 1);
+  assert.equal(result.remindersSent, 0);
+  assert.ok(statements.some(({ query }) => query.startsWith("UPDATE scheduled_rides SET reminder_claimed_at=NULL")));
+  assert.ok(!statements.some(({ query }) => query.startsWith("UPDATE scheduled_rides SET reminder_sent_at=now()")));
+});
+
+test("scheduled reminders are marked sent only after push delivery succeeds", async () => {
+  const claimTime = new Date("2026-12-11T10:00:00.000Z");
+  const statements = [];
+  const pool = {
+    async query(sql, params = []) {
+      const query = String(sql);
+      statements.push({ query, params });
+      if (query.startsWith("WITH due_reminders")) return {
+        rowCount: 1,
+        rows: [{ id: "reminder-delivered", passenger_user_id: passengerId, scheduled_for: new Date("2026-12-11T10:25:00.000Z"), pickup_label: "Pinelands", destination_label: "CBD", reminder_claimed_at: claimTime }],
+      };
+      if (query.startsWith("UPDATE scheduled_rides SET reminder_sent_at=now()")) return { rowCount: 1, rows: [] };
+      return { rowCount: 0, rows: [] };
+    },
+  };
+  const result = await createMobilityService(pool, null, {
+    async sendToUser() { return { success: true }; },
+  }).processDueScheduledRides();
+  assert.equal(result.remindersAttempted, 1);
+  assert.equal(result.remindersSent, 1);
+  const sent = statements.find(({ query }) => query.startsWith("UPDATE scheduled_rides SET reminder_sent_at=now()"));
+  assert.ok(sent);
+  assert.equal(sent.params[0], "reminder-delivered");
+  assert.equal(sent.params[1], claimTime);
+});
