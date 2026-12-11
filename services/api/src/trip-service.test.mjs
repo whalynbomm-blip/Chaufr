@@ -669,3 +669,40 @@ test("a post-commit passenger notification lookup failure does not fail a starte
   assert.ok(statements.includes("COMMIT"));
   assert.equal(statements.includes("ROLLBACK"), false);
 });
+
+test("reward driver commission request pays 50 percent of platform commission, not driver earnings", async () => {
+  const calls = [];
+  const tripId = "123e4567-e89b-12d3-a456-426614174000";
+  const pool = {
+    async query(sql, params = []) {
+      const statement = String(sql);
+      calls.push({ statement, params });
+      if (statement.includes("FROM trips WHERE id = $1 AND driver_user_id = $2")) {
+        return { rowCount: 1, rows: [{
+          id: tripId,
+          platform_commission: "12.00",
+          status: "completed",
+          reward_redemption: "true",
+        }] };
+      }
+      if (statement.includes("INSERT INTO reward_driver_commission_requests")) {
+        return { rowCount: 1, rows: [{
+          id: "request-1",
+          amount: params[2],
+          status: "requested",
+          requested_at: "2026-12-11T12:00:00.000Z",
+        }] };
+      }
+      throw new Error("Unexpected query: " + statement);
+    },
+    connect: async () => { throw new Error("Transaction not expected"); },
+  };
+  const service = createTripService(pool, { dailyActivationFee: 30 });
+  const result = await service.requestRewardDriverCommission(
+    { id: "driver-1", role: "driver" },
+    tripId,
+  );
+  assert.equal(result.amount, 6);
+  assert.ok(calls[0].statement.includes("platform_commission"));
+  assert.equal(calls[1].params[2], 6);
+});
