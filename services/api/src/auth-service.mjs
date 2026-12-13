@@ -104,6 +104,11 @@ export function createAuthService(pool) {
       if (!identifier || typeof input.password !== "string") {
         throw new AuthError("Enter your email or phone number and password", 400);
       }
+      // Bound untrusted login identifiers before querying PostgreSQL. Email
+      // addresses are limited to 254 characters; E.164 numbers are shorter.
+      if (identifier.length > 254) {
+        throw new AuthError("Invalid login details", 400);
+      }
       const result = await pool.query(
         `SELECT id, email, phone_e164, password_hash, role, status, display_name, created_at
          FROM users WHERE email = $1 OR phone_e164 = $1 LIMIT 1`,
