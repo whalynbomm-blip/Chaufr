@@ -334,7 +334,9 @@ test("SOS continues SMS delivery when trusted-contact account lookup fails", asy
       return { rowCount: 1, rows: [] };
     },
   };
-  const service = createMobilityService(pool, null, null, {
+  const service = createMobilityService(pool, null, {
+    async sendToUser() { return { success: true }; },
+  }, {
     isConfigured: () => true,
     async send() { smsCalls++; return { sent: true }; },
   });
