@@ -118,6 +118,28 @@ test("registration, login, session validation and logout work with PostgreSQL", 
       });
       assert.equal(secondLogin.status, 200);
       const secondAccount = await secondLogin.json();
+      // The strict login ceiling follows a hashed account identifier rather
+      // than only the proxy socket address, so unrelated users can share NAT.
+      for (let attempt = 0; attempt < 9; attempt += 1) {
+        const limitedAttempt = await fetch(`${base}/v1/auth/login`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ identifier: "passenger@example.com", password: "wrong-password" }),
+        });
+        assert.equal(limitedAttempt.status, 401);
+      }
+      const blockedAttempt = await fetch(`${base}/v1/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ identifier: "passenger@example.com", password: "wrong-password" }),
+      });
+      assert.equal(blockedAttempt.status, 429);
+      const unrelatedLogin = await fetch(`${base}/v1/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ identifier: "http@example.com", password: "http-test-password-123" }),
+      });
+      assert.equal(unrelatedLogin.status, 200);
       const sessionList = await fetch(`${base}/v1/auth/sessions`, {
         headers: { authorization: `Bearer ${replacementSession.accessToken}` },
       });
