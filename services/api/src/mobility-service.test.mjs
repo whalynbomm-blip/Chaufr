@@ -298,3 +298,48 @@ test("scheduled reminder is not marked sent when Firebase has no configured devi
   assert.ok(statements.some(sql => sql.startsWith("UPDATE scheduled_rides SET reminder_claimed_at=NULL")));
   assert.ok(!statements.some(sql => sql.startsWith("UPDATE scheduled_rides SET reminder_sent_at=now()")));
 });
+
+
+test("SOS reports SMS as skipped when the provider is not configured", async () => {
+  const pool = {
+    async query(sql) {
+      const query = String(sql);
+      if (query.startsWith("SELECT id,passenger_user_id")) return { rowCount: 1, rows: [{ id: tripId, passenger_user_id: passengerId, driver_user_id: driverId, status: "in_progress" }] };
+      if (query.startsWith("SELECT contact_name,phone_e164")) return { rowCount: 1, rows: [{ contact_name: "Emergency Contact", phone_e164: "+27821234567" }] };
+      if (query.startsWith("INSERT INTO trip_safety_events")) return { rowCount: 1, rows: [{ id: 78, created_at: new Date().toISOString() }] };
+      if (query.startsWith("SELECT id FROM users WHERE phone_e164")) return { rowCount: 0, rows: [] };
+      return { rowCount: 1, rows: [] };
+    },
+  };
+  const service = createMobilityService(pool, null, null, {
+    isConfigured: () => false,
+    async send() { throw new Error("must not send when provider is disabled"); },
+  });
+  const result = await service.triggerSos({ id: passengerId, role: "passenger" }, tripId);
+  assert.equal(result.smsConfigured, false);
+  assert.equal(result.smsSkipped, 1);
+  assert.equal(result.smsSent, 0);
+  assert.equal(result.smsFailed, 0);
+});
+
+test("SOS continues SMS delivery when trusted-contact account lookup fails", async () => {
+  let smsCalls = 0;
+  const pool = {
+    async query(sql) {
+      const query = String(sql);
+      if (query.startsWith("SELECT id,passenger_user_id")) return { rowCount: 1, rows: [{ id: tripId, passenger_user_id: passengerId, driver_user_id: driverId, status: "in_progress" }] };
+      if (query.startsWith("SELECT contact_name,phone_e164")) return { rowCount: 1, rows: [{ contact_name: "Emergency Contact", phone_e164: "+27821234567" }] };
+      if (query.startsWith("INSERT INTO trip_safety_events")) return { rowCount: 1, rows: [{ id: 79, created_at: new Date().toISOString() }] };
+      if (query.startsWith("SELECT id FROM users WHERE phone_e164")) throw new Error("temporary account lookup failure");
+      return { rowCount: 1, rows: [] };
+    },
+  };
+  const service = createMobilityService(pool, null, null, {
+    isConfigured: () => true,
+    async send() { smsCalls++; return { sent: true }; },
+  });
+  const result = await service.triggerSos({ id: passengerId, role: "passenger" }, tripId);
+  assert.equal(smsCalls, 1);
+  assert.equal(result.smsSent, 1);
+  assert.equal(result.pushFailed, 1);
+});
