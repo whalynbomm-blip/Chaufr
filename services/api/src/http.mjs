@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { calculateFare } from "./fare-calculator.mjs";
 import { AuthError, createAuthService } from "./auth-service.mjs";
@@ -103,11 +103,21 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
   const verificationService = database ? createDriverVerificationService(database) : null;
   const ratingService = database ? createRatingService(database) : null;
   const supportService = database ? createSupportService(database) : null;
-  const authLimiter = createWindowRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, maxEntries: 10_000 });
+  // Render and other reverse proxies may give every client the same socket
+  // address. Keep a generous network-level ceiling, then enforce the strict
+  // brute-force limit against a one-way hash of the account identifier.
+  const authNetworkLimiter = createWindowRateLimiter({ limit: 300, windowMs: 15 * 60 * 1000, maxEntries: 10_000 });
+  const authIdentityLimiter = createWindowRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, maxEntries: 50_000 });
   const routeLimiter = createWindowRateLimiter({ limit: 30, windowMs: 60 * 1000, maxEntries: 10_000 });
-  const checkAuthRateLimit = (request, route) => {
-    const key = `${request.socket.remoteAddress ?? "unknown"}:${route}`;
-    if (!authLimiter.consume(key).allowed) throw new AuthError("Too many attempts. Please try again later.", 429);
+  const checkAuthRateLimit = (request, route, identifier) => {
+    const networkKey = `${request.socket.remoteAddress ?? "unknown"}:${route}`;
+    if (!authNetworkLimiter.consume(networkKey).allowed) throw new AuthError("Too many attempts from this network. Please try again later.", 429);
+    const normalized = typeof identifier === "string" ? identifier.trim().toLowerCase() : "";
+    const identity = normalized || `invalid:${request.socket.remoteAddress ?? "unknown"}`;
+    const identityHash = createHash("sha256").update(identity).digest("hex");
+    if (!authIdentityLimiter.consume(`${route}:${identityHash}`).allowed) {
+      throw new AuthError("Too many attempts for these account details. Please try again later.", 429);
+    }
   };
   const checkRouteRateLimit = (request) => {
     const key = request.socket.remoteAddress ?? "unknown";
@@ -448,13 +458,15 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
           return json(response, 503, { error: "Account services are unavailable until the database is configured", requestId });
         }
         if (request.method === "POST" && url.pathname === "/v1/auth/register") {
-          checkAuthRateLimit(request, "register");
-          const account = await authService.register(await readJson(request));
+          const body = await readJson(request);
+          checkAuthRateLimit(request, "register", body.email || body.phone);
+          const account = await authService.register(body);
           return json(response, 201, account);
         }
         if (request.method === "POST" && url.pathname === "/v1/auth/login") {
-          checkAuthRateLimit(request, "login");
-          const account = await authService.login(await readJson(request));
+          const body = await readJson(request);
+          checkAuthRateLimit(request, "login", body.identifier);
+          const account = await authService.login(body);
           return json(response, 200, account);
         }
         if (request.method === "GET" && url.pathname === "/v1/auth/me") {
