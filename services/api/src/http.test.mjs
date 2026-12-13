@@ -84,6 +84,13 @@ test("owner console is served from the API origin", async () => {
     const page = await response.text();
     assert.match(page, /Chaufr Owner Console/);
     assert.match(page, /Owner sign in/);
+    const dashboardStart = page.indexOf('<section id="dashboard" class="hidden">');
+    const supportInbox = page.indexOf("Passenger & driver support inbox");
+    const dashboardEnd = page.indexOf("</section>", dashboardStart);
+    assert.notEqual(dashboardStart, -1, "dashboard must start hidden until owner sign-in");
+    assert.notEqual(supportInbox, -1, "owner support inbox must be present");
+    assert.ok(supportInbox > dashboardStart && supportInbox < dashboardEnd,
+      "owner support inbox must remain inside the hidden, owner-authenticated dashboard");
   });
 });
 
