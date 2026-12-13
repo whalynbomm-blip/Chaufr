@@ -3,6 +3,7 @@ package za.co.chaufr.passenger
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.maplibre.android.MapLibre
@@ -225,6 +229,22 @@ fun OpenStreetMapRoutePicker(
 }
 
 private const val NOMINATIM_HOST = "nominatim.openstreetmap.org"
+
+// Nominatim's public service policy requires applications to stay at or below
+// one request per second. A shared gate covers both search and reverse lookup.
+private object NominatimRequestGate {
+    private val mutex = Mutex()
+    private var lastRequestStartedAt = 0L
+
+    suspend fun awaitSlot() {
+        mutex.withLock {
+            val now = SystemClock.elapsedRealtime()
+            val waitMillis = 1_000L - (now - lastRequestStartedAt)
+            if (lastRequestStartedAt > 0L && waitMillis > 0L) delay(waitMillis)
+            lastRequestStartedAt = SystemClock.elapsedRealtime()
+        }
+    }
+}
 private const val CHAUFR_USER_AGENT = "ChaufrAndroid/0.1.0 (https://github.com/whalynbomm-blip/Chaufr)"
 
 private fun openNominatimConnection(urlValue: String): HttpsURLConnection {
@@ -254,6 +274,7 @@ private fun readSuccessfulResponse(connection: HttpsURLConnection): String {
 
 private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Dispatchers.IO) {
     val encoded = URLEncoder.encode(query, "UTF-8")
+    NominatimRequestGate.awaitSlot()
     val connection = openNominatimConnection(
         "https://$NOMINATIM_HOST/search?q=$encoded&format=jsonv2&limit=5&countrycodes=za"
     )
@@ -272,6 +293,7 @@ private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Di
 
 private suspend fun reverseGeocode(latitude: Double, longitude: Double): String = withContext(Dispatchers.IO) {
     require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "Invalid map coordinates" }
+    NominatimRequestGate.awaitSlot()
     val connection = openNominatimConnection(
         "https://$NOMINATIM_HOST/reverse?lat=$latitude&lon=$longitude&format=jsonv2"
     )
