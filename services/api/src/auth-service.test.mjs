@@ -61,6 +61,10 @@ test("registration, login, session validation and logout work with PostgreSQL", 
       (error) => error instanceof AuthError && error.status === 401,
     );
     await assert.rejects(
+      () => auth.login({ identifier: "x".repeat(255), password: "a-long-test-password-123" }),
+      (error) => error instanceof AuthError && error.status === 400,
+    );
+    await assert.rejects(
       () => auth.register({
         displayName: "Fake Owner", email: "owner@example.com",
         password: "a-long-test-password-123", role: "owner",
