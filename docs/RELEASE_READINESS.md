@@ -2,6 +2,18 @@
 
 Status: staging work in progress. This checklist is not a production approval.
 
+## Fresh verification — 13 December 2026
+
+Latest application/code head: `cf409e324d2eb764df1c8709f2291abdeb42e51d`.
+
+All four pull-request workflows completed successfully on this exact head:
+- API unit tests and Docker build: [run 49067432295](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49067432295) — both jobs passed.
+- Fare engine/PostgreSQL integration: [run 49067432285](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49067432285) — passed.
+- Passenger and driver Android debug APK build and artifact upload: [run 49067432296](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49067432296) — passed.
+- CodeQL JavaScript and Java/Kotlin: [run 49067432297](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49067432297) — both analysis jobs and GitHub Security uploads passed.
+
+The migration test now checks that the migration sequence through 0032 can be applied twice and that expected schema objects and migration-ledger entries exist in its test schema. It is a migration/idempotence smoke test, not proof that production or staging RLS policies are correctly enforced. Migration 0032 is still not verified as applied to the live staging database. The public Nominatim certificate-pinning review item remains unresolved; successful CodeQL workflows do not mean zero alerts.
+
 ## Verified on the current application code
 
 - Passenger and driver Android debug APKs built successfully on commit `f37376cc4650c888bd9bd908036d537ef8bd3258`: [GitHub Actions run 48854510874](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510874). Artifact: `chaufr-android-debug-apks`, ID `16560017081`, expires 11 March 2027. SHA-256: `745dc2cf19a2f8be6bc96a1c68e40f65d3038ef39aa6f8282f95c9d120893070`.
