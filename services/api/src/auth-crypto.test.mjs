@@ -30,3 +30,10 @@ test("opaque access tokens are random and only their hashes are persisted", () =
 test("malformed password hashes fail closed", async () => {
   assert.equal(await verifyPassword("any password here", "not-a-hash"), false);
 });
+
+test("password verification rejects short and oversized input before scrypt", async () => {
+  const validHash = await hashPassword("a-valid-password-123");
+  assert.equal(await verifyPassword("short", validHash), false);
+  assert.equal(await verifyPassword("x".repeat(129), validHash), false);
+  assert.equal(await verifyPassword("a-valid-password-123", validHash), true);
+});
