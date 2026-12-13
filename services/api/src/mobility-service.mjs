@@ -336,17 +336,35 @@ export function createMobilityService(pool, routesService, pushService = null, s
       const event=await pool.query("INSERT INTO trip_safety_events(trip_id,actor_user_id,event_type,details) VALUES($1,$2,'sos',$3::jsonb) RETURNING id,created_at",
         [tripId,user.id,JSON.stringify({note:typeof input.note==="string"?input.note.slice(0,300):"",contactCount:contacts.rowCount})]);
       const otherId=user.id===row.passenger_user_id?row.driver_user_id:row.passenger_user_id;
-      await notify(otherId,"Chaufr Safety SOS","The other trip participant has triggered an SOS. Follow your emergency procedures.",{type:"safety_sos",tripId});
-      let smsSent=0,smsFailed=0;
+      let pushSent=0,pushFailed=0,smsSent=0,smsFailed=0,smsSkipped=0;
+      if (otherId) {
+        if (await notify(otherId,"Chaufr Safety SOS","The other trip participant has triggered an SOS. Follow your emergency procedures.",{type:"safety_sos",tripId})) pushSent++;
+        else pushFailed++;
+      }
+      const smsConfigured=Boolean(smsSender?.isConfigured?.());
       for (const contact of contacts.rows) {
-        const linked = await pool.query("SELECT id FROM users WHERE phone_e164=$1 AND status <> 'suspended' AND status <> 'closed' LIMIT 1",[contact.phone_e164]);
-        if (linked.rowCount) await notify(linked.rows[0].id,"Chaufr emergency alert","A person who listed you as a trusted contact has triggered an SOS.",{type:"trusted_contact_sos",tripId});
-        if (smsSender) {
-          try { const delivery=await smsSender.send(contact.phone_e164,"CHAUFR EMERGENCY: A trusted contact has triggered an SOS during a Chaufr trip. Route: "+row.pickup_label+" to "+row.destination_label+". Please contact them and call emergency services if needed. Trip reference: "+tripId+"."); if(delivery?.sent)smsSent++;else smsFailed++; }
-          catch { smsFailed++; }
+        try {
+          const linked = await pool.query("SELECT id FROM users WHERE phone_e164=$1 AND status <> 'suspended' AND status <> 'closed' LIMIT 1",[contact.phone_e164]);
+          if (linked.rowCount) {
+            if (await notify(linked.rows[0].id,"Chaufr emergency alert","A person who listed you as a trusted contact has triggered an SOS.",{type:"trusted_contact_sos",tripId})) pushSent++;
+            else pushFailed++;
+          }
+        } catch {
+          pushFailed++;
+        }
+        if (!smsConfigured) {
+          smsSkipped++;
+          continue;
+        }
+        try {
+          const delivery=await smsSender.send(contact.phone_e164,"CHAUFR EMERGENCY: A trusted contact has triggered an SOS during a Chaufr trip. Route: "+row.pickup_label+" to "+row.destination_label+". Please contact them and call emergency services if needed. Trip reference: "+tripId+".");
+          if(delivery?.sent)smsSent++;
+          else smsFailed++;
+        } catch {
+          smsFailed++;
         }
       }
-      return {eventId:event.rows[0].id,createdAt:event.rows[0].created_at,contacts:contacts.rows.map(c=>({name:c.contact_name,phoneE164:c.phone_e164})),verifiedContacts:contacts.rows.length,smsSent,smsFailed,message:"SOS recorded. The other trip participant and verified trusted contacts are alerted through configured push/SMS channels. If you are in immediate danger, call local emergency services."};
+      return {eventId:event.rows[0].id,createdAt:event.rows[0].created_at,contacts:contacts.rows.map(c=>({name:c.contact_name,phoneE164:c.phone_e164})),verifiedContacts:contacts.rows.length,pushSent,pushFailed,smsConfigured,smsSent,smsFailed,smsSkipped,message:"SOS recorded. Delivery counts show which configured push/SMS notifications were accepted; skipped or failed deliveries are not confirmed alerts. If you are in immediate danger, call local emergency services."};
     },
 
     async createTripShare(user,tripId) {
