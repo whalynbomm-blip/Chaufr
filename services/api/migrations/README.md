@@ -27,6 +27,8 @@ The API applies pending SQL migrations in filename order at startup when `DATABA
 - `0030` — enables Row Level Security on every table in the exposed `public` schema. It intentionally creates no direct client policies because mobile apps must access data only through the authenticated Chaufr API.
 - `0031` — revokes all direct table privileges from Supabase `anon` and `authenticated` roles and removes those privileges from future tables created by `postgres`. The API continues using its private server-side PostgreSQL connection.
 - `0032` — adds leased scheduled-reminder delivery claims and attempt tracking so failed push-provider calls can be retried instead of being marked sent prematurely.
+- `0033` — adds shared PostgreSQL-backed API rate-limit buckets so rate limits are consistent across multiple API instances.
+- `0034` — enables RLS and revokes PUBLIC, `anon` and `authenticated` access to the private rate-limit bucket table.
 
 ### Migration 0028 deployment check
 
