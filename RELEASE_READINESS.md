@@ -206,3 +206,15 @@ Current PR #2 head: `fc79199f60d2ce87e8e8dee7fcfed2170da6c1a8`.
 - [ ] CodeQL — [run 49376895917](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376895917), queued at this check.
 
 No staging deployment, database migration, PR merge, signed release or live payment activation was performed. The Nominatim certificate-pinning review item remains open and requires explicit security acceptance or migration to a controlled geocoding service with managed certificate rotation. Physical device acceptance remains outstanding.
+
+## Latest verification — 14 December 2026 (Paystack configuration hardening)
+
+Current PR #2 head: `0c8cef3fd534703b9f86202514b8d80169028328`.
+
+- [x] Corrected Paystack webhook signing-secret validation: removed the incorrect provider-specific `whsec_` prefix requirement and now require a non-empty signing secret of at least 32 bytes. Added production-configuration regression coverage. This does not enable payments.
+- [x] API unit tests and Render-path Docker image — [run 49378186472](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49378186472), both jobs passed.
+- [ ] Passenger and driver Android debug build — [run 49378195289](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49378195289), in progress at this check.
+- [ ] CodeQL — [run 49378186140](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49378186140), queued at this check.
+- [ ] Fare-engine/PostgreSQL workflow has not yet been reported for this exact head; the preceding head's run passed.
+
+The current review still contains the unresolved Android certificate-pinning review item for public Nominatim address lookup. It is intentionally not marked resolved. The Android build artifact remains a debug build until a successful artifact upload is verified. PR #2 remains open, draft and unmerged. No staging deployment, database migration, production release or live payment activation was performed.
