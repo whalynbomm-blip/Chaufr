@@ -4,10 +4,15 @@ import { estimateDriverTripProfit, rankFairMatchCandidates } from "./chaufr-adva
 const OFFER_SECONDS = 25;
 
 export async function offerTripToNextDriver(pool, tripId, pickup, routesService = null) {
-  const latitude = Number(pickup?.latitude);
-  const longitude = Number(pickup?.longitude);
-  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
-      !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+  const coordinate = (value) => {
+    if (typeof value !== "number" && !(typeof value === "string" && value.trim() !== "")) return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  const latitude = coordinate(pickup?.latitude);
+  const longitude = coordinate(pickup?.longitude);
+  if (latitude === null || latitude < -90 || latitude > 90 ||
+      longitude === null || longitude < -180 || longitude > 180) {
     return { status: "waiting_for_driver", reason: "pickup_location_unavailable" };
   }
 
