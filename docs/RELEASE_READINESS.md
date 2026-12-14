@@ -27,6 +27,7 @@ The migration test now checks that the migration sequence through 0032 can be ap
 
 - Passenger and Driver Android apps, API routes and owner web dashboard.
 - Fare rules, trip lifecycle, rewards, scheduled rides, Safety Shield reports and support endpoints.
+- Recurring-ride date inputs now reject impossible calendar dates (for example, 30 February) before database writes; a regression test covers the invalid-date case.
 - Paystack checkout/verification/webhook integration; payment activation remains disabled by default.
 - Manual owner approval for driver documents; public registration cannot create owner accounts.
 - PostgreSQL migrations through 0032 in source control; migration 0032 adds leased retryable scheduled-reminder delivery.
