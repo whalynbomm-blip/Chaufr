@@ -2,6 +2,7 @@
 -- accessed by the trusted API database connection. Do not expose it to
 -- PUBLIC or Supabase client roles. This follow-up migration also hardens
 -- databases where migration 0033 has already been applied.
+ALTER TABLE api_rate_limit_buckets ENABLE ROW LEVEL SECURITY;
 REVOKE ALL PRIVILEGES ON TABLE api_rate_limit_buckets FROM PUBLIC;
 
 DO $$
