@@ -30,7 +30,7 @@ curl http://localhost:3000/health
 
 ### OpenStreetMap route preview
 
-The passenger and driver apps use MapLibre with OpenStreetMap-based services. The API calculates road distance, duration and route geometry through OSRM using OpenStreetMap road data. Route quotes are signed by the Chaufr server and booking still verifies the signed measurements before calculating the fare.
+The passenger and driver apps use MapLibre with OpenStreetMap-based services. Address search and reverse geocoding are proxied through the Chaufr API; Android clients do not call public Nominatim directly. The API calculates road distance, duration and route geometry through OSRM using OpenStreetMap road data. Route quotes are signed by the Chaufr server and booking still verifies the signed measurements before calculating the fare.
 
 For zero-budget development, the API defaults to the public OSRM demo endpoint. It is shared infrastructure with fair-use limits and no uptime guarantee. Set `OSRM_BASE_URL` to an OSRM instance you operate or are authorised to use for production. No Google Maps key, billing account or Google Places dependency is required.
 
@@ -59,7 +59,7 @@ When PostgreSQL is configured, the API exposes:
 - `DELETE /v1/auth/sessions` — revokes all other active sessions while keeping the current session signed in.
 - `POST /v1/auth/logout` — revokes the supplied bearer session.
 
-Passwords must be 12–128 characters. Registration requires a display name and either an email address or international-format phone number. Public registration is restricted to passenger and driver roles; owner and operations accounts cannot be self-created. Driver accounts receive a pending driver profile. Access tokens are random opaque values; only their SHA-256 hashes are stored. Sessions expire after 30 days and can be inspected and revoked by the account owner. Registration and login have a basic per-process IP rate limit.
+Passwords must be 12–128 characters. Registration requires a display name and either an email address or international-format phone number. Public registration is restricted to passenger and driver roles; owner and operations accounts cannot be self-created. Driver accounts receive a pending driver profile. Access tokens are random opaque values; only their SHA-256 hashes are stored. Sessions expire after 30 days and can be inspected and revoked by the account owner. When PostgreSQL is configured, registration/login, route previews, trusted-contact SMS, Paystack webhooks and public geocoding use shared PostgreSQL-backed rate-limit buckets across API instances. Isolated development/test servers use a bounded in-process fallback. Migrations 0033–0034 create and restrict the shared rate-limit table; staging must verify both migrations and live role grants.
 
 These endpoints are connected to the passenger and driver Android account cards. Production identity hardening still requires email/phone ownership verification, password reset/recovery, stronger distributed rate limiting and secure owner account recovery. The first owner can be provisioned through the guarded one-time script documented in `OWNER_BOOTSTRAP.md`; public registration never grants owner privileges. The mobile apps require the deployed API URL before account and trip features can operate.
 
