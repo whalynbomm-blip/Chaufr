@@ -37,6 +37,7 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       "0032_scheduled_reminder_delivery_retry.sql",
       "0033_shared_api_rate_limits.sql",
       "0034_lock_down_rate_limit_bucket_privileges.sql",
+      "0035_revoke_client_sequence_and_function_access.sql",
     ]) {
       assert.ok(first.includes(migration), `expected migration ${migration}`);
     }
@@ -84,6 +85,31 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
     for (const role of clientRoleAcl.rows) {
       assert.equal(role.has_access, false, `${role.rolname} must not access API rate-limit buckets`);
     }
+
+    const sequenceAcl = await pool.query(
+      `SELECT EXISTS (
+         SELECT 1
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('S', c.relowner))) acl
+         WHERE n.nspname = $1 AND c.relkind = 'S'
+           AND acl.grantee = 0 AND acl.privilege_type IN ('USAGE','SELECT','UPDATE')
+       ) AS public_has_access`,
+      [schema],
+    );
+    assert.equal(sequenceAcl.rows[0].public_has_access, false, "PUBLIC must not access public-schema sequences");
+
+    const functionAcl = await pool.query(
+      `SELECT EXISTS (
+         SELECT 1
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+         CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+         WHERE n.nspname = $1 AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+       ) AS public_has_access`,
+      [schema],
+    );
+    assert.equal(functionAcl.rows[0].public_has_access, false, "PUBLIC must not execute public-schema functions");
 
     const applied = await pool.query("SELECT filename FROM schema_migrations ORDER BY filename");
     assert.deepEqual(applied.rows.map((row) => row.filename), first);
