@@ -232,3 +232,16 @@ Application code head: `b606c1bd4d7fedeca14342a9be8b74de2b432fee`.
 - [ ] CodeQL — [run 49378749882](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49378749882), queued at this check.
 
 The passenger map changes require a successful Android build and physical-device validation before acceptance. The unresolved public Nominatim certificate-pinning review item remains open. PR #2 remains draft, open and unmerged. No deployment, staging migration, live payment activation or production release was performed.
+
+## Latest passenger map follow-up — 14 December 2026
+
+Current application code head: `9a76f7862fe5c134c4d22aac7ba9672b087b38a6`.
+
+- Passenger live-trip progress now projects fresh GPS onto route segments, matching the driver app's smoother calculation. GPS more than 1.5 km from the supplied route is treated as unavailable instead of showing misleading progress.
+- The first Android build exposed a Kotlin state-scope compile error in the new map failure message. That error was corrected by keeping the message in the MapLibre view composable where its state is owned. Do not use the earlier failed build as release evidence.
+- [x] API tests and Docker — [run 49379129538](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379129538), passed on the current code head.
+- [ ] Fare engine/PostgreSQL — [run 49379144382](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379144382), running at this check.
+- [ ] Android passenger/driver build — [run 49379130273](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379130273), queued at this check.
+- [ ] CodeQL — [run 49379144530](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379144530), queued at this check.
+
+The updated Android code is not accepted until the current build completes successfully and the APK artifact is uploaded. The public Nominatim certificate-pinning review remains unresolved. PR #2 remains open, draft and unmerged; no staging deployment, migration, production release or live payment activation was performed.
