@@ -29,15 +29,16 @@ The repository includes passenger booking/history/rewards, driver offers/trip li
 
 - Active working branch: `feature/mobile-backend-account-fare-fixes`.
 - Active integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2). It remains draft, open and unmerged.
-- Latest recorded CI results for code head `f39af6c9638d8d7dd1ba065da821c97e5ed39a77`:
-  - [API tests and Docker](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275375) — passed.
-  - [Fare-engine/PostgreSQL tests](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275465) — passed.
-  - [Passenger and driver Android debug APK build](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275456) — passed; debug APK artifacts uploaded, not signed production releases.
-  - [CodeQL JavaScript and Java/Kotlin](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275391) — both analyses passed and uploaded results to GitHub Security. Workflow success does not mean zero security alerts.
+- Latest security hardening head: `be09c6f07a42a7d5746a2042eba54af650acd34f` (subsequent documentation-only commit records the same work).
+  - [API tests and Docker](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49381783226) — passed.
+  - [Fare-engine/PostgreSQL tests](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49381782983) — PostgreSQL integration tests passed; image build was still finishing at last check.
+  - [Passenger and driver Android debug APK build](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49381783008) — running at last check.
+  - [CodeQL JavaScript and Java/Kotlin](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49381782931) — running at last check.
+  - Shared PostgreSQL-backed rate limiting now covers login, registration, route previews and trusted-contact SMS; migration 0033 must be verified on staging before relying on it in a deployed environment.
 - One current Android missing-certificate-pinning review finding remains unresolved on the public Nominatim address-search call. Requests are restricted to the exact HTTPS host/default port, redirects are disabled, Android CA-chain and hostname validation remain enabled, and timeouts/response size are bounded. Static pins are not being added to a community-operated endpoint without managed certificate rotation; use a controlled geocoding endpoint with managed pin rotation or obtain explicit security-risk acceptance before release.
 - The completion checklist was refreshed with current CI evidence: `docs/core-completion-checklist.md`.
 - Render staging health and live database/RLS state have not been re-verified in this GitHub-only work. No deployment or database migration was performed.
-- Push notifications and emergency SMS still require private provider configuration. Physical-device acceptance, account recovery/phone-email ownership verification, signed Android release setup, backup/restore evidence, privacy/legal review and final end-to-end testing remain outstanding.
+- Push notifications and emergency SMS still require private provider configuration. Physical-device acceptance, account recovery/phone-email ownership verification, shared rate-limit migration staging verification, signed Android release setup, backup/restore evidence, privacy/legal review and final end-to-end testing remain outstanding.
 
 ## Payment policy
 
