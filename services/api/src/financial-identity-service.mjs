@@ -119,20 +119,41 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
       let event;
       try { event = JSON.parse(rawBody.toString("utf8")); } catch { throw new AuthError("Invalid webhook payload", 400); }
       const data = event.data || {};
-      const eventId = String(data.id ?? data.reference ?? "");
-      if (!eventId) throw new AuthError("Webhook event reference missing", 400);
+      const providerObjectId = String(data.id ?? data.reference ?? "");
+      if (!providerObjectId) throw new AuthError("Webhook event reference missing", 400);
+      // Include event type in the dedupe key: distinct lifecycle events for the same
+      // provider object must not suppress one another.
+      const eventId = String(event.event ?? "unknown") + ":" + providerObjectId;
       if (event.event === "charge.failed") {
         const reference = String(data.reference ?? "");
-        const failed = await pool.query(
-          "UPDATE payment_intents SET status='failed',updated_at=now() WHERE provider='paystack' AND provider_reference=$1 AND status='pending' RETURNING id,purpose,trip_id,activation_id",
-          [reference],
-        );
-        if (failed.rowCount && failed.rows[0].purpose === "passenger_trip") {
-          await pool.query("UPDATE trips SET payment_status='failed' WHERE id=$1 AND payment_status='pending'", [failed.rows[0].trip_id]);
-        }
-        if (failed.rowCount && failed.rows[0].purpose === "driver_activation") {
-          await pool.query("UPDATE driver_daily_activations SET status='failed',updated_at=now() WHERE id=$1 AND status='pending'", [failed.rows[0].activation_id]);
-        }
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          const claimed = await client.query(
+            "INSERT INTO payment_provider_events(provider,event_id,event_type) VALUES('paystack',$1,$2) " +
+            "ON CONFLICT(provider,event_id) DO NOTHING RETURNING id",
+            [eventId, event.event],
+          );
+          if (!claimed.rowCount) {
+            await client.query("COMMIT");
+            return { received: true, event: event.event, duplicate: true };
+          }
+          const failed = await client.query(
+            "UPDATE payment_intents SET status='failed',updated_at=now() WHERE provider='paystack' AND provider_reference=$1 AND status='pending' RETURNING id,purpose,trip_id,activation_id",
+            [reference],
+          );
+          if (failed.rowCount && failed.rows[0].purpose === "passenger_trip") {
+            await client.query("UPDATE trips SET payment_status='failed' WHERE id=$1 AND payment_status='pending'", [failed.rows[0].trip_id]);
+          }
+          if (failed.rowCount && failed.rows[0].purpose === "driver_activation") {
+            await client.query("UPDATE driver_daily_activations SET status='failed',updated_at=now() WHERE id=$1 AND status='pending'", [failed.rows[0].activation_id]);
+          }
+          await client.query("COMMIT");
+        } catch (error) {
+          try { await client.query("ROLLBACK"); } catch {}
+          throw error;
+        } finally { client.release(); }
+        return { received: true, event: event.event };
       }
       if (event.event === "charge.success") {
         const verified = await call("/transaction/verify/" + encodeURIComponent(data.reference));
