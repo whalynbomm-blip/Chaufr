@@ -1,6 +1,6 @@
 # Chaufr core completion checklist
 
-Status updated 14 December 2026 on `feature/mobile-backend-account-fare-fixes`, commit `f39af6c9638d8d7dd1ba065da821c97e5ed39a77`. The latest recorded CI run for this commit passed API/Docker, fare-engine/PostgreSQL, both Android debug APK builds and CodeQL JavaScript plus Java/Kotlin analysis. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
+Status updated 14 December 2026 on `feature/mobile-backend-account-fare-fixes`, commit `be09c6f07a42a7d5746a2042eba54af650acd34f`. API tests and Docker build passed on this head; fare-engine/PostgreSQL integration tests passed while the container build was finishing; Android builds and CodeQL were still running at the time of this update. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
 
 Payment gateway activation is deliberately reserved for the final stage. Android builds default to `chaufrPaymentsEnabled=false`; server payments remain disabled unless separately and explicitly configured.
 
@@ -60,12 +60,14 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [x] Authenticated driver earnings and recent-trip endpoint.
 - [x] Passenger history includes persisted payment status.
 - [x] Scheduled reminder persistence and dispatch.
-- [x] Bounded process-local rate-limit storage and initial authentication/security review.
+- [x] Bounded process-local fallback limiter for isolated development/test servers.
+- [x] Shared PostgreSQL-backed rate limiting for login, registration, route previews and trusted-contact SMS across API instances (migration 0033).
 - [x] Migration 0031 contains RLS enablement and direct-client-grant revocation for the 37 public tables.
 - [ ] Migration 0032 (`scheduled_reminder_delivery_retry`) is committed but staging application has not been verified; apply only after owner approval and confirm the migration ledger.
 - [ ] Re-verify live staging RLS policy behavior and migration ledger; repository migration tests do not prove live database enforcement.
 - [ ] Finish account recovery and phone/email ownership verification.
-- [ ] Add shared/distributed rate limiting, production monitoring and stronger operational abuse controls.
+- [ ] Verify migration 0033 on staging and confirm shared limits across multiple deployed API instances.
+- [ ] Add production monitoring and stronger operational abuse controls.
 - [ ] Verify migration ledger consistency, backup/restore strategy and a restore drill.
 - [ ] Confirm the Render staging service deploys from the configured branch and reports `/health` with database connected. Current Render health has not been verified in this GitHub-only work.
 
