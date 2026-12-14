@@ -132,6 +132,13 @@ object ChaufrApi {
         }
     }
 
+    suspend fun searchPlaces(baseUrl: String, query: String): JSONObject =
+        requestJson(baseUrl, "POST", "/v1/geocoding/search", JSONObject().put("query", query))
+
+    suspend fun reverseGeocode(baseUrl: String, latitude: Double, longitude: Double): JSONObject =
+        requestJson(baseUrl, "POST", "/v1/geocoding/reverse",
+            JSONObject().put("latitude", latitude).put("longitude", longitude))
+
     suspend fun computeRoute(
         baseUrl: String,
         pickup: ChaufrLatLng,
