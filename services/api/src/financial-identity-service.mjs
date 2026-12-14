@@ -200,8 +200,12 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
       }
       if (event.event?.startsWith("transfer.")) {
         const status = event.event === "transfer.success" ? "paid" : event.event === "transfer.failed" ? "failed" : "reversed";
+        // Provider webhooks may arrive late or out of order. Never let a delayed
+        // failure overwrite a successful payout; only a paid transfer may reverse.
         const payout = await pool.query(
-          "UPDATE driver_payouts SET status=$1,provider_transfer_code=$2,updated_at=now() WHERE provider_reference=$3 RETURNING id,source_type,source_id,driver_user_id,amount_minor",
+          "UPDATE driver_payouts SET status=$1,provider_transfer_code=$2,updated_at=now() " +
+          "WHERE provider_reference=$3 AND (status='processing' OR (status='paid' AND $1='reversed')) " +
+          "RETURNING id,source_type,source_id,driver_user_id,amount_minor",
           [status, data.transfer_code ?? null, data.reference],
         );
         if (payout.rowCount && status === "paid") {
@@ -229,9 +233,15 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
       }
       if (event.event?.startsWith("refund.")) {
         const status = event.event === "refund.processed" ? "processed" : event.event === "refund.failed" ? "failed" : "processing";
-        await pool.query("UPDATE payment_refunds SET status=$1,provider_refund_id=$2,updated_at=now() WHERE provider_reference=$3",
-          [status, String(data.id ?? ""), data.reference]);
-        if (status === "processed") {
+        // A refund's terminal state must not be rolled back by a delayed
+        // processing/failed webhook. Ledger and payment settlement follow only
+        // an actual transition from processing.
+        const refund = await pool.query(
+          "UPDATE payment_refunds SET status=$1,provider_refund_id=$2,updated_at=now() " +
+          "WHERE provider_reference=$3 AND status='processing' RETURNING id,payment_intent_id,trip_id,amount_minor",
+          [status, String(data.id ?? ""), data.reference],
+        );
+        if (refund.rowCount && status === "processed") {
           await pool.query(
             "INSERT INTO financial_ledger(trip_id,account_type,direction,amount_minor,source_reference) " +
             "SELECT trip_id,'refund','debit',amount_minor,'paystack-refund:' || provider_reference FROM payment_refunds WHERE provider_reference=$1 " +
