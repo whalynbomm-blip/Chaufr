@@ -120,6 +120,10 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
   // A single shared bucket prevents concurrent API instances from exceeding it.
   const geocodingLimiter = makeLimiter({ limit: 1, windowMs: 1000, namespace: "public-nominatim", maxEntries: 10 });
   const trustedContactSmsLimiter = makeLimiter({ limit: 3, windowMs: 15 * 60 * 1000, namespace: "trusted-contact-sms", maxEntries: 50_000 });
+  // Protect the unauthenticated payment webhook from floods before reading
+  // request bodies or making provider verification calls. Shared DB buckets
+  // keep this ceiling consistent across API instances.
+  const paystackWebhookLimiter = makeLimiter({ limit: 300, windowMs: 60 * 1000, namespace: "paystack-webhook", maxEntries: 20_000 });
   // Render terminates the public connection before forwarding requests to this
   // process. In production, use the final validated X-Forwarded-For address
   // added by that trusted proxy; never trust this header in local/untrusted mode.
@@ -194,6 +198,10 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
 
       if (request.method === "POST" && url.pathname === "/v1/webhooks/paystack") {
         if (!paystackService) return json(response, 503, { error: "Payment services unavailable", requestId });
+        const webhookAddress = getClientAddress(request);
+        if (!(await paystackWebhookLimiter.consume(webhookAddress)).allowed) {
+          return json(response, 429, { error: "Payment webhook rate limit exceeded", requestId });
+        }
         const raw = await readRaw(request, 1_000_000);
         const result = await paystackService.handleWebhook(raw, request.headers["paystack-signature"] || request.headers["x-paystack-signature"]);
         return json(response, 200, result);
