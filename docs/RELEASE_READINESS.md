@@ -4,13 +4,13 @@ Status: staging work in progress. This checklist is not a production approval.
 
 ## Current verification snapshot — 14 December 2026
 
-Pull request #2 head: `67e28e46d59282d0657c14b8a6166d9c0c732068`. PR remains open, draft and unmerged.
+Pull request #2 head: `8a89b4d5ced90e11edfb1e0dd99be7e491b5d8c4`. PR remains open, draft and unmerged.
 
-- API tests and Docker: [run 49359441784](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359441784) — passed on the earlier documentation head.
-- Fare engine/PostgreSQL: [run 49359442022](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359442022) — passed on the earlier documentation head.
-- Passenger and driver Android debug APKs: [run 49359442045](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359442045) — passed on the earlier documentation head.
-- CodeQL: [run 49359441909](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359441909) — JavaScript job passed. Java/Kotlin job ended `cancelled`; Android build and SARIF analysis steps completed successfully, but GitHub Security upload was skipped. The overall CodeQL workflow is not a verified pass.
-- The later commits adding fare-quote rate limiting and its HTTP regression test have not yet had a verified CI run in this record. Do not infer test success from the code being committed.
+- API unit tests and Docker build: PR [run 49371961993](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49371961993) and push [run 49371953572](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49371953572) — both jobs passed on this exact head.
+- Fare-engine/PostgreSQL tests: PR [run 49371961679](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49371961679) — passed.
+- Passenger and driver Android debug APK build: PR [run 49371961856](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49371961856) — passed.
+- CodeQL: PR [run 49371961978](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49371961978) and push [run 49371953353](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49371953353) — JavaScript analysis passed on the push run; Java/Kotlin analysis and PR CodeQL jobs were still running at this snapshot. Do not treat CodeQL as a completed pass until all jobs and uploads finish.
+- The scheduled-reminder timestamp precision fix is included in this head and covered by API tests.
 
 The public Nominatim certificate-pinning review item remains open. Do not add a hard-coded pin without a maintainable certificate-rotation strategy.
 
