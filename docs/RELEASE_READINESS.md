@@ -143,3 +143,21 @@ These checks are branch CI, not staging or production acceptance. The public Nom
 - Paystack and driver payouts remain disabled until separate sandbox verification and launch approval.
 - Preserve approved Chaufr commercial rules: R30 daily driver activation, 12% standard trip commission, 5% reward-ride commission, and 50% of reward-ride platform commission paid to the driver.
 - SOS is not an emergency dispatch service.
+
+## Latest verified build and security status — 14 December 2026
+
+Application code head: `970fcc9d3445ae6592ce1ad207787fb1ceab2223`.
+
+All four pull-request workflows and both push workflows completed successfully on this exact application-code head:
+- [x] API tests and Docker image — PR [run 49369691492](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49369691492); push [run 49369676887](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49369676887).
+- [x] Fare-engine/PostgreSQL tests — PR [run 49369691520](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49369691520).
+- [x] Passenger and driver Android debug APK builds — PR [run 49369691470](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49369691470); push [run 49369676541](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49369676541).
+- [x] CodeQL JavaScript and Java/Kotlin — PR [run 49369691440](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49369691440); push [run 49369676487](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49369676487). Both language jobs completed and uploaded analysis results.
+
+The matching PR debug APK artifact is `chaufr-android-debug-apks`, ID `16797983564`, 52,126,577 bytes, expires 14 March 2027; SHA-256 `71561673428666414388f07015c6b2a62b27ab49645832739dc47fc4bef034c9`. It is an unsigned debug artifact for physical-device acceptance, not a signed production release.
+
+The passenger Nominatim lookup still has an unresolved CodeQL review recommendation for certificate pinning. The implementation enforces HTTPS, exact host and port, rejects redirects, applies bounded timeouts, checks HTTP status and validates returned coordinates; Android's normal CA and hostname validation remain enabled. Static certificate pins are intentionally not added to this public endpoint without a maintainable certificate-rotation strategy. Successful CodeQL workflow completion means analysis completed; it does not mean zero security alerts.
+
+The signed-release workflow is present but has not been run. It requires the owner's private Android keystore and four protected GitHub secrets. Do not commit or share signing material. Debug APK CI does not prove signed-release configuration works until the owner configures the secrets and explicitly starts the release workflow.
+
+Migrations 0030–0032 remain source-controlled. No evidence here confirms that 0030/0031 RLS and privilege revocations or migration 0032 have been applied and tested against the live staging database. No Render deployment, staging migration, PR merge, production release or payment activation was performed. Physical-device tests, live staging health and migration-ledger checks, Firebase/Twilio delivery, account recovery and phone/email verification, backup/restore, independent security review, POPIA/legal and South African e-hailing readiness remain outstanding.
