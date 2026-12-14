@@ -119,8 +119,10 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
   const authIdentityLimiter = makeLimiter({ limit: 10, windowMs: 15 * 60 * 1000, namespace: "auth-identity", maxEntries: 50_000 });
   const routeLimiter = makeLimiter({ limit: 30, windowMs: 60 * 1000, namespace: "route-preview", maxEntries: 10_000 });
   // Nominatim's public policy is one request per second per application.
-  // A single shared bucket prevents concurrent API instances from exceeding it.
+  // The shared global bucket enforces that policy across API instances; a
+  // separate per-client bucket prevents one caller from exhausting the quota.
   const geocodingLimiter = makeLimiter({ limit: 1, windowMs: 1000, namespace: "public-nominatim", maxEntries: 10 });
+  const geocodingClientLimiter = makeLimiter({ limit: 10, windowMs: 60 * 1000, namespace: "geocoding-client", maxEntries: 10_000 });
   const trustedContactSmsLimiter = makeLimiter({ limit: 3, windowMs: 15 * 60 * 1000, namespace: "trusted-contact-sms", maxEntries: 50_000 });
   // Protect the unauthenticated payment webhook from floods before reading
   // request bodies or making provider verification calls. Shared DB buckets
@@ -676,6 +678,9 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
           }
           upstreamUrl.searchParams.set("lat", String(latitude));
           upstreamUrl.searchParams.set("lon", String(longitude));
+        }
+        if (!(await geocodingClientLimiter.consume(getClientAddress(request))).allowed) {
+          throw new AuthError("Too many address lookups. Please wait a minute and try again.", 429);
         }
         if (!(await geocodingLimiter.consume("application")).allowed) {
           throw new AuthError("Address lookup is busy. Please wait a moment and try again.", 429);
