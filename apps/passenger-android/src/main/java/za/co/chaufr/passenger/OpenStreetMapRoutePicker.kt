@@ -196,7 +196,7 @@ fun OpenStreetMapRoutePicker(
             }
             OutlinedTextField(
                 value = searchText,
-                onValueChange = { searchText = it },
+                onValueChange = { searchText = it.take(MAX_NOMINATIM_QUERY_CHARS) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(if (selectingPickup) "Search pickup address" else "Search destination address") },
                 singleLine = true
@@ -266,6 +266,7 @@ private fun openNominatimConnection(urlValue: String): HttpsURLConnection {
     return connection
 }
 
+private const val MAX_NOMINATIM_QUERY_CHARS = 200
 private const val MAX_NOMINATIM_RESPONSE_BYTES = 1_048_576
 
 private fun readSuccessfulResponse(connection: HttpsURLConnection): String {
@@ -294,7 +295,11 @@ private fun readSuccessfulResponse(connection: HttpsURLConnection): String {
 }
 
 private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Dispatchers.IO) {
-    val encoded = URLEncoder.encode(query, "UTF-8")
+    val normalizedQuery = query.trim()
+    require(normalizedQuery.isNotEmpty() && normalizedQuery.length <= MAX_NOMINATIM_QUERY_CHARS) {
+        "Address search must contain between 1 and $MAX_NOMINATIM_QUERY_CHARS characters"
+    }
+    val encoded = URLEncoder.encode(normalizedQuery, "UTF-8")
     NominatimRequestGate.awaitSlot()
     val connection = openNominatimConnection(
         "https://$NOMINATIM_HOST/search?q=$encoded&format=jsonv2&limit=5&countrycodes=za"
