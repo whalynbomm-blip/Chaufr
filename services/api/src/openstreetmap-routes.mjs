@@ -21,7 +21,12 @@ export function createOpenStreetMapRoutesService({
   const requestJson = async (url, label) => {
     let response;
     try {
-      response = await fetchImpl(url, { headers: { "User-Agent": "Chaufr/1.0 (OpenStreetMap routing)" } });
+      response = await fetchImpl(url, {
+        headers: { "User-Agent": "Chaufr/1.0 (OpenStreetMap routing)" },
+        // Bound calls to the public routing provider so dispatch and fare
+        // requests cannot hang indefinitely when the upstream is degraded.
+        signal: AbortSignal.timeout(12_000),
+      });
     } catch {
       throw Object.assign(new Error("OpenStreetMap routing is temporarily unavailable. Please try again shortly."), { status: 502 });
     }
