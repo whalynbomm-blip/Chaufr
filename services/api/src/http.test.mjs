@@ -225,6 +225,28 @@ test("geocoding proxy validates input and returns normalized search results", as
   }, { geocodingFetch });
 });
 
+test("geocoding proxy limits repeated lookups from one client before consuming the shared provider quota", async () => {
+  let upstreamCalls = 0;
+  const geocodingFetch = async () => {
+    upstreamCalls += 1;
+    return new Response(JSON.stringify([{ display_name: "Cape Town", lat: "-33.9", lon: "18.4" }]), {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+  };
+  await withServer(async (base) => {
+    let last;
+    for (let i = 0; i < 11; i += 1) {
+      last = await fetch(base + "/v1/geocoding/search", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: "Cape Town" }),
+      });
+    }
+    assert.equal(last.status, 429);
+    assert.match((await last.json()).error, /too many address lookups/i);
+    assert.equal(upstreamCalls, 1, "client floods must not reach the upstream geocoder");
+  }, { geocodingFetch });
+});
+
 test("geocoding proxy rejects invalid coordinates and oversized search terms", async () => {
   await withServer(async (base) => {
     const reverse = await fetch(base + "/v1/geocoding/reverse", {
