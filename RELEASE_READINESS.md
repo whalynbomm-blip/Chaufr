@@ -218,3 +218,17 @@ Current PR #2 head: `0c8cef3fd534703b9f86202514b8d80169028328`.
 - [ ] Fare-engine/PostgreSQL workflow has not yet been reported for this exact head; the preceding head's run passed.
 
 The current review still contains the unresolved Android certificate-pinning review item for public Nominatim address lookup. It is intentionally not marked resolved. The Android build artifact remains a debug build until a successful artifact upload is verified. PR #2 remains open, draft and unmerged. No staging deployment, database migration, production release or live payment activation was performed.
+
+## Latest map and payment hardening — 14 December 2026
+
+Application code head: `b606c1bd4d7fedeca14342a9be8b74de2b432fee`.
+
+- Passenger live-trip map now reports MapLibre map-load failures instead of leaving a blank map with no explanation; its listener is removed with the view lifecycle.
+- Passenger live-trip pickup and destination coordinates are now validated before constructing map points. Missing or out-of-range coordinates are omitted rather than silently becoming the default Gulf of Guinea coordinate (0,0).
+- Paystack webhook-secret validation was corrected in the preceding commit `5c469451c60a5de6321a04834ae0b5205a9713bb`; its production-config regression tests passed in API CI.
+- [x] API unit tests and Render-path Docker build — [run 49378750346](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49378750346), passed on this code head.
+- [ ] Fare-engine/PostgreSQL integration — [run 49378750161](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49378750161), in progress at this check.
+- [ ] Passenger/driver Android debug build — [run 49378749946](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49378749946), in progress at this check.
+- [ ] CodeQL — [run 49378749882](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49378749882), queued at this check.
+
+The passenger map changes require a successful Android build and physical-device validation before acceptance. The unresolved public Nominatim certificate-pinning review item remains open. PR #2 remains draft, open and unmerged. No deployment, staging migration, live payment activation or production release was performed.
