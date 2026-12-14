@@ -30,6 +30,7 @@ import android.os.Bundle
 import android.view.ViewGroup
 import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.MapView.OnDidFailLoadingMapListener
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.annotations.PolylineOptions
@@ -195,7 +196,9 @@ private fun OpenMapLibreTripView(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var mapView by remember { mutableStateOf<MapView?>(null) }
+    var mapFailureListener by remember { mutableStateOf<OnDidFailLoadingMapListener?>(null) }
     var liveMap by remember { mutableStateOf<MapLibreMap?>(null) }
+    var mapError by remember { mutableStateOf("") }
     AndroidView(
         modifier = Modifier.fillMaxWidth().height(250.dp),
         factory = { ctx ->
@@ -203,6 +206,12 @@ private fun OpenMapLibreTripView(
             MapView(ctx).also { view ->
                 mapView = view
                 view.onCreate(Bundle())
+                OnDidFailLoadingMapListener { _ ->
+                    mapError = "The live trip map could not load. Check your connection; trip details remain available."
+                }.also { listener ->
+                    mapFailureListener = listener
+                    view.addOnDidFailLoadingMapListener(listener)
+                }
                 view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 view.getMapAsync { map ->
                     map.setStyle("https://tiles.openfreemap.org/styles/liberty") {
@@ -241,12 +250,20 @@ private fun OpenMapLibreTripView(
         if (currentState.isAtLeast(Lifecycle.State.RESUMED)) view?.onResume()
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            mapFailureListener?.let { listener -> view?.removeOnDidFailLoadingMapListener(listener) }
+            mapFailureListener = null
             if (lifecycleOwner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
                 if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view?.onPause()
                 if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view?.onStop()
                 view?.onDestroy()
             }
         }
+    }
+    if (!mapHasInternet) {
+        Text("No internet connection. The live map will appear when you reconnect.", color = Color(0xFFB3261E), fontWeight = FontWeight.SemiBold)
+    }
+    if (mapError.isNotBlank()) {
+        Text(mapError, color = Color(0xFFB3261E), fontWeight = FontWeight.SemiBold)
     }
 }
 
