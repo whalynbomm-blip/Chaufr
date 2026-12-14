@@ -153,3 +153,21 @@ The matching Android debug artifact is `chaufr-android-debug-apks`, ID `16582998
 The current PR review snapshot still has one unresolved, non-outdated CodeQL recommendation for missing certificate pinning on public Nominatim address lookup in `OpenStreetMapRoutePicker.kt:235`. The client enforces HTTPS, exact host and port, rejects redirects, uses bounded timeouts, checks response status and validates reverse-geocode coordinates; Android's standard CA and hostname validation remain enabled. Static pins remain intentionally avoided for this public endpoint without a maintainable certificate-rotation strategy. This item requires explicit security review before release; successful CodeQL execution does not mean zero alerts.
 
 PR #2 remains open, draft and unmerged (currently reported mergeable). No deployment, staging migration, production release or payment activation was performed. Migration 0032 remains unverified as applied to staging. Owner acceptance gates remain: physical-device tests, live staging health and migration-ledger verification, Firebase/Twilio configuration and delivery tests, signed-release secrets, account recovery and email/phone verification, backup/restore, independent security review, POPIA/legal and South African e-hailing readiness.
+
+
+## Latest verification — 14 December 2026
+
+Current PR #2 branch head: `5942769a97a816404832b3f2799b4e7ff22c3d62`.
+
+All four required pull-request workflows completed successfully on this exact head:
+- [x] API unit tests — [run 49373597952](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49373597952), passed.
+- [x] Render-path Docker image build — [run 49373597952](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49373597952), passed.
+- [x] Fare-engine and PostgreSQL integration tests — [run 49373597737](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49373597737), passed.
+- [x] Passenger and driver Android debug APK builds and artifact upload — [run 49373597871](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49373597871), passed.
+- [x] CodeQL JavaScript and Java/Kotlin analysis, SARIF archive and GitHub Security uploads — [run 49373597895](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49373597895), both language jobs passed.
+
+Matching Android debug artifact: `chaufr-android-debug-apks`, ID `16801635867`, 52,126,573 bytes, expires 14 March 2027. SHA-256: `7df63a0e917ab1b49d5638ca6cf97c2b5dbf4770754cc2d19dd56426afdc3645`. This is an unsigned debug artifact for physical-device testing, not a production-signed release.
+
+The current PR review still contains one unresolved, non-outdated CodeQL Android missing-certificate-pinning thread for public Nominatim address lookup in `OpenStreetMapRoutePicker.kt:257` (alert #8). The client retains HTTPS, exact host/port restrictions, redirect rejection, bounded timeouts and standard Android CA/hostname validation. Static pins are intentionally not added to the community-operated public endpoint without a managed certificate-rotation plan. Keep this as an explicit security acceptance item; successful CodeQL completion does not mean zero alerts.
+
+PR #2 remains open, draft and unmerged. No deployment, staging migration, production release or payment activation was performed. Migration 0032 remains unverified as applied to staging. Outstanding owner acceptance includes physical-device testing, staging health and migration-ledger verification, Firebase/Twilio configuration and delivery tests, protected signing secrets, account recovery and email/phone verification, backup/restore, independent security review, POPIA/legal and South African e-hailing readiness.
