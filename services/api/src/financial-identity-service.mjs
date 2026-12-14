@@ -80,19 +80,21 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
         if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new AuthError("Invalid payment amount");
 
         const existing = await client.query(
-          "SELECT id,provider_reference,checkout_url,checkout_access_code FROM payment_intents " +
+          "SELECT id,provider_reference,checkout_url,checkout_access_code,expires_at FROM payment_intents " +
           "WHERE user_id=$1 AND purpose=$2 AND COALESCE(trip_id,'00000000-0000-0000-0000-000000000000'::uuid)=COALESCE($3,'00000000-0000-0000-0000-000000000000'::uuid) " +
           "AND COALESCE(activation_id,'00000000-0000-0000-0000-000000000000'::uuid)=COALESCE($4,'00000000-0000-0000-0000-000000000000'::uuid) " +
-          "AND status='pending' AND expires_at>now() ORDER BY created_at DESC LIMIT 1",
+          "AND status='pending' ORDER BY created_at DESC LIMIT 1",
           [user.id,purpose,purpose === "passenger_trip" ? tripId : null,activationId],
         );
         if (existing.rowCount) {
-          if (existing.rows[0].checkout_url) {
-            return { intentId:existing.rows[0].id,reference:existing.rows[0].provider_reference,checkoutUrl:existing.rows[0].checkout_url,accessCode:existing.rows[0].checkout_access_code,amount,currency:"ZAR" };
+          const pending = existing.rows[0];
+          if (pending.checkout_url && pending.expires_at && new Date(pending.expires_at).getTime() > Date.now()) {
+            return { intentId:pending.id,reference:pending.provider_reference,checkoutUrl:pending.checkout_url,accessCode:pending.checkout_access_code,amount,currency:"ZAR" };
           }
-          // A previous provider initialization may have timed out after Paystack
-          // accepted it. Do not create another chargeable intent blindly.
-          throw new AuthError("A previous checkout request is unresolved. Do not submit another payment; contact support before retrying.", 409);
+          // Never ignore an expired pending intent: the provider may still report
+          // a late successful payment. Reconciliation must settle or explicitly
+          // void it before another payable intent can be created.
+          throw new AuthError("A previous payment is unresolved or expired. Do not pay again; contact Chaufr support for reconciliation.", 409);
         }
 
         const reference = "chf_" + randomBytes(18).toString("hex");
