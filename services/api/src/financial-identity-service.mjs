@@ -32,62 +32,97 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
     async createCheckout(user, { purpose, tripId } = {}) {
       configured();
       if (!user || !["passenger", "driver"].includes(user.role)) throw new AuthError("Passenger or driver account required", 403);
-      let amount, activationId = null, email;
-      if (purpose === "passenger_trip") {
-        if (user.role !== "passenger" || !uuid.test(tripId ?? "")) throw new AuthError("A valid passenger trip is required");
-        const trip = await pool.query(
-          "SELECT id, quoted_total, passenger_payable, status, payment_status FROM trips WHERE id=$1 AND passenger_user_id=$2",
-          [tripId, user.id],
-        );
-        if (!trip.rowCount || ["cancelled","expired"].includes(trip.rows[0].status)) throw new AuthError("Trip cannot be paid", 409);
-        if (["paid","refunded"].includes(trip.rows[0].payment_status)) throw new AuthError("Trip payment is already settled", 409);
-        amount = Number(trip.rows[0].passenger_payable ?? trip.rows[0].quoted_total);
-        if (!Number.isFinite(amount) || amount <= 0) throw new AuthError("This reward ride does not require a passenger payment", 409);
-      } else if (purpose === "driver_activation") {
-        if (user.role !== "driver") throw new AuthError("Driver account required", 403);
-        const result = await pool.query(
-          "INSERT INTO driver_daily_activations (driver_user_id, operating_date, amount, currency, status) " +
-          "VALUES ($1, (now() AT TIME ZONE 'Africa/Johannesburg')::date, 30, 'ZAR', 'pending') " +
-          "ON CONFLICT (driver_user_id, operating_date) DO UPDATE SET updated_at=now() " +
-          "RETURNING id, amount, status",
-          [user.id],
-        );
-        if (result.rows[0].status === "paid") throw new AuthError("Today's activation is already paid", 409);
-        activationId = result.rows[0].id;
-        amount = Number(result.rows[0].amount);
-      } else throw new AuthError("Unsupported payment purpose");
-      const userRow = await pool.query("SELECT email FROM users WHERE id=$1", [user.id]);
-      email = userRow.rows[0]?.email;
-      if (!email) throw new AuthError("Add an email address to your account before paying by card", 409);
-      const amountMinor = minor(amount);
-      if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new AuthError("Invalid payment amount");
-      const existing = await pool.query(
-        "SELECT id,provider_reference,checkout_url,checkout_access_code FROM payment_intents " +
-        "WHERE user_id=$1 AND purpose=$2 AND COALESCE(trip_id,'00000000-0000-0000-0000-000000000000'::uuid)=COALESCE($3,'00000000-0000-0000-0000-000000000000'::uuid) " +
-        "AND COALESCE(activation_id,'00000000-0000-0000-0000-000000000000'::uuid)=COALESCE($4,'00000000-0000-0000-0000-000000000000'::uuid) " +
-        "AND status='pending' AND expires_at>now() ORDER BY created_at DESC LIMIT 1",
-        [user.id,purpose,purpose === "passenger_trip" ? tripId : null,activationId],
-      );
-      if (existing.rowCount && existing.rows[0].checkout_url) {
-        return { intentId:existing.rows[0].id,reference:existing.rows[0].provider_reference,checkoutUrl:existing.rows[0].checkout_url,accessCode:existing.rows[0].checkout_access_code,amount,currency:"ZAR" };
+      if (!["passenger_trip", "driver_activation"].includes(purpose)) throw new AuthError("Unsupported payment purpose");
+      if ((purpose === "passenger_trip" && (user.role !== "passenger" || !uuid.test(tripId ?? ""))) ||
+          (purpose === "driver_activation" && user.role !== "driver")) {
+        throw new AuthError(purpose === "passenger_trip" ? "A valid passenger trip is required" : "Driver account required", 403);
       }
-      const intent = await pool.query(
-        "INSERT INTO payment_intents (user_id,purpose,trip_id,activation_id,amount_minor,currency,provider) " +
-        "VALUES ($1,$2,$3,$4,$5,'ZAR','paystack') RETURNING id",
-        [user.id, purpose, purpose === "passenger_trip" ? tripId : null, activationId, amountMinor],
-      );
-      const reference = "chf_" + randomBytes(18).toString("hex");
-      const checkout = await call("/transaction/initialize", "POST", {
-        email, amount: amountMinor, currency: "ZAR", reference,
-        callback_url: process.env.PAYSTACK_CALLBACK_URL || undefined,
-        metadata: { chaufrIntentId: intent.rows[0].id, purpose, tripId: tripId || null, userId: user.id },
-      });
-      await pool.query(
-        "UPDATE payment_intents SET provider_reference=$2, checkout_url=$3, checkout_access_code=$4, updated_at=now() WHERE id=$1",
-        [intent.rows[0].id, reference, checkout.authorization_url, checkout.access_code],
-      );
-      if (purpose === "passenger_trip") await pool.query("UPDATE trips SET payment_status='pending' WHERE id=$1", [tripId]);
-      return { intentId: intent.rows[0].id, reference, checkoutUrl: checkout.authorization_url, accessCode: checkout.access_code, amount, currency: "ZAR" };
+
+      // Session-level advisory lock serializes checkout creation across API
+      // instances. Keep it until the provider reference and checkout URL are
+      // persisted, so a second request reuses the same intent instead of
+      // creating a second payable transaction.
+      const lockKey = `payment-checkout:${user.id}:${purpose}:${purpose === "passenger_trip" ? tripId : "daily"}`;
+      const client = await pool.connect();
+      let lockAcquired = false;
+      let destroyClient = false;
+      try {
+        await client.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [lockKey]);
+        lockAcquired = true;
+
+        let amount, activationId = null;
+        if (purpose === "passenger_trip") {
+          const trip = await client.query(
+            "SELECT id, quoted_total, passenger_payable, status, payment_status FROM trips WHERE id=$1 AND passenger_user_id=$2",
+            [tripId, user.id],
+          );
+          if (!trip.rowCount || ["cancelled","expired"].includes(trip.rows[0].status)) throw new AuthError("Trip cannot be paid", 409);
+          if (["paid","refunded"].includes(trip.rows[0].payment_status)) throw new AuthError("Trip payment is already settled", 409);
+          amount = Number(trip.rows[0].passenger_payable ?? trip.rows[0].quoted_total);
+          if (!Number.isFinite(amount) || amount <= 0) throw new AuthError("This reward ride does not require a passenger payment", 409);
+        } else {
+          const result = await client.query(
+            "INSERT INTO driver_daily_activations (driver_user_id, operating_date, amount, currency, status) " +
+            "VALUES ($1, (now() AT TIME ZONE 'Africa/Johannesburg')::date, 30, 'ZAR', 'pending') " +
+            "ON CONFLICT (driver_user_id, operating_date) DO UPDATE SET updated_at=now() " +
+            "RETURNING id, amount, status",
+            [user.id],
+          );
+          if (result.rows[0].status === "paid") throw new AuthError("Today's activation is already paid", 409);
+          activationId = result.rows[0].id;
+          amount = Number(result.rows[0].amount);
+        }
+
+        const userRow = await client.query("SELECT email FROM users WHERE id=$1", [user.id]);
+        const email = userRow.rows[0]?.email;
+        if (!email) throw new AuthError("Add an email address to your account before paying by card", 409);
+        const amountMinor = minor(amount);
+        if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new AuthError("Invalid payment amount");
+
+        const existing = await client.query(
+          "SELECT id,provider_reference,checkout_url,checkout_access_code FROM payment_intents " +
+          "WHERE user_id=$1 AND purpose=$2 AND COALESCE(trip_id,'00000000-0000-0000-0000-000000000000'::uuid)=COALESCE($3,'00000000-0000-0000-0000-000000000000'::uuid) " +
+          "AND COALESCE(activation_id,'00000000-0000-0000-0000-000000000000'::uuid)=COALESCE($4,'00000000-0000-0000-0000-000000000000'::uuid) " +
+          "AND status='pending' AND expires_at>now() ORDER BY created_at DESC LIMIT 1",
+          [user.id,purpose,purpose === "passenger_trip" ? tripId : null,activationId],
+        );
+        if (existing.rowCount) {
+          if (existing.rows[0].checkout_url) {
+            return { intentId:existing.rows[0].id,reference:existing.rows[0].provider_reference,checkoutUrl:existing.rows[0].checkout_url,accessCode:existing.rows[0].checkout_access_code,amount,currency:"ZAR" };
+          }
+          // A previous provider initialization may have timed out after Paystack
+          // accepted it. Do not create another chargeable intent blindly.
+          throw new AuthError("A payment checkout is already being initialized. Please retry shortly or contact support if it remains unavailable.", 409);
+        }
+
+        const reference = "chf_" + randomBytes(18).toString("hex");
+        const intent = await client.query(
+          "INSERT INTO payment_intents (user_id,purpose,trip_id,activation_id,amount_minor,currency,provider,provider_reference) " +
+          "VALUES ($1,$2,$3,$4,$5,'ZAR','paystack',$6) RETURNING id",
+          [user.id, purpose, purpose === "passenger_trip" ? tripId : null, activationId, amountMinor, reference],
+        );
+        const checkout = await call("/transaction/initialize", "POST", {
+          email, amount: amountMinor, currency: "ZAR", reference,
+          callback_url: process.env.PAYSTACK_CALLBACK_URL || undefined,
+          metadata: { chaufrIntentId: intent.rows[0].id, purpose, tripId: tripId || null, userId: user.id },
+        });
+        await client.query(
+          "UPDATE payment_intents SET checkout_url=$2, checkout_access_code=$3, updated_at=now() WHERE id=$1",
+          [intent.rows[0].id, checkout.authorization_url, checkout.access_code],
+        );
+        if (purpose === "passenger_trip") await client.query("UPDATE trips SET payment_status='pending' WHERE id=$1", [tripId]);
+        return { intentId: intent.rows[0].id, reference, checkoutUrl: checkout.authorization_url, accessCode: checkout.access_code, amount, currency: "ZAR" };
+      } finally {
+        if (lockAcquired) {
+          try {
+            await client.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [lockKey]);
+          } catch {
+            // Never return a pooled connection that may still own a session lock.
+            destroyClient = true;
+          }
+        }
+        client.release(destroyClient);
+      }
     },
     async handleWebhook(rawBody, signature) {
       // Keep verified inbound events available for reconciliation even after new payments are disabled.
