@@ -113,6 +113,7 @@ export function createMobilityService(pool, routesService, pushService = null, s
       member(user);
       if (user.role !== "passenger") throw new AuthError("Passenger account required", 403);
       const payload = schedulePayload(input, routesService);
+      if (input.weekdays != null && !Array.isArray(input.weekdays)) throw new AuthError("Select weekdays as a list");
       const weekdays = [...new Set(input.weekdays ?? [])].map(Number);
       if (!weekdays.length || weekdays.some((day) => !Number.isInteger(day) || day < 1 || day > 7)) throw new AuthError("Select one or more weekdays (Monday=1, Sunday=7)");
       const start = String(input.startsOn ?? "");
