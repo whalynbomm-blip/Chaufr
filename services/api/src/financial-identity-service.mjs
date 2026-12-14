@@ -212,7 +212,12 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
             return { received: true, event: event.event, duplicate: true };
           }
           if (event.event.startsWith("transfer.")) {
-            const status = event.event === "transfer.success" ? "paid" : event.event === "transfer.failed" ? "failed" : "reversed";
+            const transferStatuses = { "transfer.success": "paid", "transfer.failed": "failed", "transfer.reversed": "reversed" };
+            const status = transferStatuses[event.event];
+            if (!status) {
+              await client.query("COMMIT");
+              return { received: true, event: event.event, ignored: true };
+            }
             // Provider events can arrive late/out of order. Only a processing payout
             // can become paid/failed; only a paid payout can become reversed.
             const payout = await client.query(
