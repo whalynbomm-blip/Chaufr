@@ -29,16 +29,15 @@ The repository includes passenger booking/history/rewards, driver offers/trip li
 
 - Active working branch: `feature/mobile-backend-account-fare-fixes`.
 - Active integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2). It remains draft, open and unmerged.
-- Latest documentation commit: `7ac064e855b80c922c4652456cc21d8c729ccfa4`. The application build and CI configuration verified immediately before the documentation-only update is `fc79199f60d2ce87e8e8dee7fcfed2170da6c1a8`.
-- [API tests and Docker](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376896043) passed; [fare-engine/PostgreSQL integration tests](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376895897) passed.
-- [Passenger and driver Android debug APK build](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376895501) passed and uploaded artifact `chaufr-android-debug-apks`, ID `16801473400`, SHA-256 `b5d95c36d1535c19aeb883df88c9de2e61ce9b07078db31a0baf7c2d19a348ab`. This artifact is a debug build from commit `fc79199`, not a signed production release. It expires 14 March 2027.
-- CodeQL run [49376895917](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376895917) was queued at the last check. Do not treat security analysis as passed until all language jobs finish and SARIF is uploaded.
-- The public Nominatim Android certificate-pinning finding remains intentionally open. The client restricts the request to the exact HTTPS host, disables redirects, uses Android CA-chain and hostname validation, bounds timeouts and validates responses. Static pins are not being added to a community-operated endpoint without managed certificate rotation; use a controlled geocoding endpoint or obtain explicit security-risk acceptance before release.
-- Android CI now keeps active builds running instead of cancelling them on newer commits. The workflow uses read-only repository-content permissions.
-- The Render Blueprint now has `autoDeploy: false`; a Git push alone should not trigger a staging deployment. No deployment or migration was performed by these changes.
-- Staging database state and current Render health have not been re-verified in this GitHub-only work session. Push notifications and emergency SMS still require private provider configuration.
-- Physical-device acceptance, account recovery/ownership verification, signed Android release setup, backup/restore evidence, privacy/legal review and final end-to-end testing remain outstanding.
-
+- Latest recorded CI results for code head `f39af6c9638d8d7dd1ba065da821c97e5ed39a77`:
+  - [API tests and Docker](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275375) — passed.
+  - [Fare-engine/PostgreSQL tests](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275465) — passed.
+  - [Passenger and driver Android debug APK build](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275456) — passed; debug APK artifacts uploaded, not signed production releases.
+  - [CodeQL JavaScript and Java/Kotlin](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275391) — both analyses passed and uploaded results to GitHub Security. Workflow success does not mean zero security alerts.
+- One current Android missing-certificate-pinning review finding remains unresolved on the public Nominatim address-search call. Requests are restricted to the exact HTTPS host/default port, redirects are disabled, Android CA-chain and hostname validation remain enabled, and timeouts/response size are bounded. Static pins are not being added to a community-operated endpoint without managed certificate rotation; use a controlled geocoding endpoint with managed pin rotation or obtain explicit security-risk acceptance before release.
+- The completion checklist was refreshed with current CI evidence: `docs/core-completion-checklist.md`.
+- Render staging health and live database/RLS state have not been re-verified in this GitHub-only work. No deployment or database migration was performed.
+- Push notifications and emergency SMS still require private provider configuration. Physical-device acceptance, account recovery/phone-email ownership verification, signed Android release setup, backup/restore evidence, privacy/legal review and final end-to-end testing remain outstanding.
 
 ## Payment policy
 
