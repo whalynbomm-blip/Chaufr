@@ -38,7 +38,7 @@ test("ambiguous Paystack initialization cannot create a second pending checkout"
   await assert.rejects(() => service.createCheckout(passenger, checkout), /timed out/);
   await assert.rejects(
     () => service.createCheckout(passenger, checkout),
-    (error) => error.status === 409 && /previous checkout request is unresolved/i.test(error.message),
+    (error) => error.status === 409 && /previous payment is unresolved or expired/i.test(error.message),
   );
   assert.equal(providerCalls, 1);
   assert.equal(inserts, 1);
