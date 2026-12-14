@@ -29,8 +29,8 @@ The API applies pending SQL migrations in filename order at startup when `DATABA
 - `0032` — adds leased scheduled-reminder delivery claims and attempt tracking so failed push-provider calls can be retried instead of being marked sent prematurely.
 - `0033` — adds shared PostgreSQL-backed API rate-limit buckets so rate limits are consistent across multiple API instances.
 - `0034` — enables RLS and revokes PUBLIC, `anon` and `authenticated` access to the private rate-limit bucket table.
-- `0036` — hardens the active migration schema: enables RLS on all its tables and revokes PUBLIC, `anon` and `authenticated` privileges on tables, sequences and functions, including defaults for new objects.
 - `0035` — reasserts RLS and revokes PUBLIC, `anon` and `authenticated` access to the private API rate-limit bucket table.
+- `0036` — enables RLS on all tables in the active migration schema and revokes PUBLIC, `anon` and `authenticated` privileges on its tables, sequences and functions. Its default-privilege rules are explicitly scoped to objects created by the `postgres` role; verify the actual migration execution role before relying on those defaults for future objects.
 
 ### Migration 0028 deployment check
 
@@ -57,4 +57,3 @@ Resolve any returned trips through an authorised operational review; do not auto
 - Never store real credentials, bank account numbers, or identity documents in Git.
 - Never expose the PostgreSQL connection string or a Supabase secret/service-role key in either mobile app. The apps call the Chaufr API over HTTPS.
 - Keep the Data API inaccessible to client roles unless a reviewed use case and ownership-specific RLS policies are deliberately added. RLS is defense in depth; it does not replace API authorization.
-
