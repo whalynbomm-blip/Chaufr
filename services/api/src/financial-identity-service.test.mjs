@@ -3,6 +3,69 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { createPaystackService, createDriverVerificationService } from "./financial-identity-service.mjs";
 
+
+test("concurrent checkout requests reuse one Paystack intent across API clients", async () => {
+  let lockHeld = false;
+  const waiters = [];
+  let intent = null;
+  let providerCalls = 0;
+  const pool = {
+    async connect() {
+      return {
+        async query(sql, params = []) {
+          const query = String(sql);
+          if (query.includes("pg_advisory_lock")) {
+            if (!lockHeld) lockHeld = true;
+            else await new Promise((resolve) => waiters.push(resolve));
+            return { rows: [{ pg_advisory_lock: null }], rowCount: 1 };
+          }
+          if (query.includes("pg_advisory_unlock")) {
+            if (waiters.length) waiters.shift()();
+            else lockHeld = false;
+            return { rows: [{ pg_advisory_unlock: true }], rowCount: 1 };
+          }
+          if (query.includes("SELECT id, quoted_total")) {
+            return { rows: [{ id: "trip-1", quoted_total: "50.00", passenger_payable: "50.00", status: "requested", payment_status: "unpaid" }], rowCount: 1 };
+          }
+          if (query.includes("SELECT email FROM users")) return { rows: [{ email: "passenger@example.test" }], rowCount: 1 };
+          if (query.includes("SELECT id,provider_reference,checkout_url")) {
+            return intent ? { rows: [{ ...intent }], rowCount: 1 } : { rows: [], rowCount: 0 };
+          }
+          if (query.includes("INSERT INTO payment_intents")) {
+            intent = { id: "intent-1", provider_reference: params[5], checkout_url: null, checkout_access_code: null };
+            return { rows: [{ id: intent.id }], rowCount: 1 };
+          }
+          if (query.includes("UPDATE payment_intents SET checkout_url")) {
+            intent.checkout_url = params[1];
+            intent.checkout_access_code = params[2];
+            return { rows: [], rowCount: 1 };
+          }
+          return { rows: [], rowCount: 1 };
+        },
+        release() {},
+      };
+    },
+  };
+  const service = createPaystackService(pool, {
+    enabled: true,
+    secretKey: "test_secret",
+    fetchImpl: async () => {
+      providerCalls += 1;
+      return { ok: true, json: async () => ({ status: true, data: { authorization_url: "https://checkout.example.test/one", access_code: "access-1" } }) };
+    },
+  });
+  const passenger = { id: "passenger-1", role: "passenger" };
+  const tripId = "11111111-1111-4111-8111-111111111111";
+  const [first, second] = await Promise.all([
+    service.createCheckout(passenger, { purpose: "passenger_trip", tripId }),
+    service.createCheckout(passenger, { purpose: "passenger_trip", tripId }),
+  ]);
+  assert.equal(providerCalls, 1);
+  assert.equal(first.intentId, second.intentId);
+  assert.equal(first.reference, second.reference);
+  assert.equal(first.checkoutUrl, second.checkoutUrl);
+});
+
 test("concurrent refund requests are serialized by locking the trip row", async () => {
   const calls = [];
   const client = {
