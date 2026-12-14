@@ -110,6 +110,8 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
   const authNetworkLimiter = createWindowRateLimiter({ limit: 300, windowMs: 15 * 60 * 1000, maxEntries: 10_000 });
   const authIdentityLimiter = createWindowRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, maxEntries: 50_000 });
   const routeLimiter = createWindowRateLimiter({ limit: 30, windowMs: 60 * 1000, maxEntries: 10_000 });
+  // Prevent trusted-contact OTP endpoints from being abused to generate SMS costs.
+  const trustedContactSmsLimiter = createWindowRateLimiter({ limit: 3, windowMs: 15 * 60 * 1000, maxEntries: 50_000 });
   // Render terminates the public connection before forwarding requests to this
   // process. In production, use the final validated X-Forwarded-For address
   // added by that trusted proxy; never trust this header in local/untrusted mode.
@@ -207,7 +209,10 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
         const sosMatch = /^\/v1\/safety\/trips\/([0-9a-f-]{36})\/sos$/i.exec(url.pathname);
         if (request.method === "POST" && sosMatch) return json(response, 201, await mobilityService.triggerSos(user, sosMatch[1], await readJson(request)));
         const contactVerifyMatch = /^\/v1\/safety\/trusted-contacts\/([0-9a-f-]{36})\/verify$/i.exec(url.pathname);
-        if (request.method === "POST" && contactVerifyMatch) return json(response, 200, await mobilityService.requestTrustedContactVerification(user,contactVerifyMatch[1]));
+        if (request.method === "POST" && contactVerifyMatch) {
+          if (!trustedContactSmsLimiter.consume(user.id).allowed) throw new AuthError("Too many verification messages requested. Please try again later.", 429);
+          return json(response, 200, await mobilityService.requestTrustedContactVerification(user,contactVerifyMatch[1]));
+        }
         const contactConfirmMatch = /^\/v1\/safety\/trusted-contacts\/([0-9a-f-]{36})\/confirm$/i.exec(url.pathname);
         if (request.method === "POST" && contactConfirmMatch) return json(response, 200, await mobilityService.confirmTrustedContactVerification(user,contactConfirmMatch[1],await readJson(request)));
         const shareMatch = /^\/v1\/safety\/trips\/([0-9a-f-]{36})\/share$/i.exec(url.pathname);
