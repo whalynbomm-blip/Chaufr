@@ -83,12 +83,17 @@ test("SOS and trip sharing reject trips that are not active", async () => {
 test("trusted contact phone verification sends a one-time code and confirms ownership", async () => {
   const previousSecret=process.env.SMS_VERIFICATION_SECRET;
   process.env.SMS_VERIFICATION_SECRET="test-secret-that-is-at-least-32-characters-long";
-  let storedHash=null, smsBody="";
+  let storedHash=null, storedAttempts=0, smsBody="";
   const pool={async query(sql,params=[]) {
-    if(String(sql).startsWith("SELECT id,phone_e164 FROM trusted_contacts")) return {rowCount:1,rows:[{id:"123e4567-e89b-12d3-a456-426614174004",phone_e164:"+27821234567"}]};
-    if(String(sql).startsWith("UPDATE trusted_contacts SET verification_code_hash=")){storedHash=params[2];return {rowCount:1,rows:[]};}
-    if(String(sql).startsWith("SELECT verification_code_hash")) return {rowCount:1,rows:[{verification_code_hash:storedHash,verification_expires_at:new Date(Date.now()+600000),verification_attempts:0}]};
-    if(String(sql).startsWith("UPDATE trusted_contacts SET verified_at=")) return {rowCount:1,rows:[]};
+    const statement=String(sql);
+    if(statement.startsWith("SELECT id,phone_e164 FROM trusted_contacts")) return {rowCount:1,rows:[{id:"123e4567-e89b-12d3-a456-426614174004",phone_e164:"+27821234567"}]};
+    if(statement.startsWith("UPDATE trusted_contacts SET verification_code_hash=")){storedHash=params[2];storedAttempts=0;return {rowCount:1,rows:[]};}
+    if(statement.startsWith("UPDATE trusted_contacts SET verification_attempts=CASE")) {
+      if(!storedHash || storedAttempts>=5) return {rowCount:0,rows:[]};
+      if(storedHash===params[2]) {storedHash=null;storedAttempts=0;return {rowCount:1,rows:[{verified:true,verification_attempts:0}]};}
+      storedAttempts+=1;return {rowCount:1,rows:[{verified:false,verification_attempts:storedAttempts}]};
+    }
+    if(statement.startsWith("SELECT verification_attempts,verification_expires_at")) return {rowCount:1,rows:[{verification_attempts:storedAttempts,verification_expires_at:new Date(Date.now()+600000)}]};
     return {rowCount:1,rows:[]};
   }};
   const service=createMobilityService(pool,null,null,{isConfigured:()=>true,async send(_to,body){smsBody=body;return {sent:true};}});
@@ -99,6 +104,39 @@ test("trusted contact phone verification sends a one-time code and confirms owne
     assert.ok(storedHash);
     const verified=await service.confirmTrustedContactVerification({id:passengerId,role:"passenger"},contactId,{code});
     assert.equal(verified.verified,true);
+  } finally {
+    if(previousSecret===undefined) delete process.env.SMS_VERIFICATION_SECRET;
+    else process.env.SMS_VERIFICATION_SECRET=previousSecret;
+  }
+});
+
+test("trusted contact verification atomically blocks guesses after five attempts", async () => {
+  const previousSecret=process.env.SMS_VERIFICATION_SECRET;
+  process.env.SMS_VERIFICATION_SECRET="test-secret-that-is-at-least-32-characters-long";
+  let storedHash=null, storedAttempts=0, smsBody="";
+  const pool={async query(sql,params=[]) {
+    const statement=String(sql);
+    if(statement.startsWith("SELECT id,phone_e164 FROM trusted_contacts")) return {rowCount:1,rows:[{id:"123e4567-e89b-12d3-a456-426614174004",phone_e164:"+27821234567"}]};
+    if(statement.startsWith("UPDATE trusted_contacts SET verification_code_hash=")){storedHash=params[2];storedAttempts=0;return {rowCount:1,rows:[]};}
+    if(statement.startsWith("UPDATE trusted_contacts SET verification_attempts=CASE")) {
+      if(!storedHash || storedAttempts>=5) return {rowCount:0,rows:[]};
+      if(storedHash===params[2]) {storedHash=null;storedAttempts=0;return {rowCount:1,rows:[{verified:true,verification_attempts:0}]};}
+      storedAttempts+=1;return {rowCount:1,rows:[{verified:false,verification_attempts:storedAttempts}]};
+    }
+    if(statement.startsWith("SELECT verification_attempts,verification_expires_at")) return {rowCount:1,rows:[{verification_attempts:storedAttempts,verification_expires_at:new Date(Date.now()+600000)}]};
+    return {rowCount:1,rows:[]};
+  }};
+  const service=createMobilityService(pool,null,null,{isConfigured:()=>true,async send(_to,body){smsBody=body;return {sent:true};}});
+  const contactId="123e4567-e89b-12d3-a456-426614174004";
+  try {
+    await service.requestTrustedContactVerification({id:passengerId,role:"passenger"},contactId);
+    const code=smsBody.split("code is ")[1].slice(0,6);
+    const wrongCode=code==="000000"?"000001":"000000";
+    for(let attempt=0;attempt<5;attempt+=1) {
+      await assert.rejects(service.confirmTrustedContactVerification({id:passengerId,role:"passenger"},contactId,{code:wrongCode}),/incorrect/i);
+    }
+    await assert.rejects(service.confirmTrustedContactVerification({id:passengerId,role:"passenger"},contactId,{code}),/too many verification attempts/i);
+    assert.equal(storedAttempts,5);
   } finally {
     if(previousSecret===undefined) delete process.env.SMS_VERIFICATION_SECRET;
     else process.env.SMS_VERIFICATION_SECRET=previousSecret;
