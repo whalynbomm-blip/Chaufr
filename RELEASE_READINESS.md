@@ -178,3 +178,18 @@ PR #2 remains open, draft and unmerged. No deployment, staging migration, produc
 Added [ANDROID_DEVICE_TEST_CHECKLIST.md](ANDROID_DEVICE_TEST_CHECKLIST.md) for the passenger and driver debug APKs on a physical Android device. It covers artifact integrity, installation, passenger booking, driver eligibility/offers, trip lifecycle, GPS/maps, earnings/rewards/history, failure/security checks and remaining release gates. The checklist is a test plan only: no physical-device test is marked passed until a tester performs it and records evidence.
 
 Checklist commit: `03dd00215a3d5661babdea8c821ba8f750407028`. No deployment, migration, PR merge or live payment activation was performed.
+
+
+## Latest build verification — 14 December 2026 (SAST)
+
+Current PR #2 head: `ec02a2533f26ba7bc889b382cdf9b1dfa145b7fc`.
+
+- [x] API tests and Docker image — [run 49375444314](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49375444314), passed.
+- [x] Fare engine and PostgreSQL integration tests — [run 49375444696](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49375444696), passed.
+- [x] Passenger and driver Android debug APK build and upload — [run 49375444876](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49375444876), passed. Artifact `chaufr-android-debug-apks`, ID `16801467741`, 52,126,567 bytes, SHA-256 `31d3c9e9a4c6328227a0b61216ea5215480e71ba26a4e08b4b44633a46b12765`, expires 14 March 2027.
+- [x] CodeQL JavaScript analysis and GitHub Security upload — [run 49375438231](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49375438231), passed.
+- [ ] CodeQL Java/Kotlin — same run, still in progress at this check; Android build stage is running, analysis and SARIF upload have not yet completed.
+
+The pull-request CodeQL run [49375444202](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49375444202) was cancelled while a separate push-triggered CodeQL run was active. Do not treat the complete CodeQL workflow as passed until Java/Kotlin analysis on the push run finishes. The unresolved public Nominatim certificate-pinning review item remains open; a successful scan is not proof of zero findings.
+
+The new APK artifact is an unsigned debug build for physical-device testing only. The manual checklist remains uncompleted until the passenger and driver apps are installed and tested on a physical Android device. PR #2 remains draft, open and unmerged. No Render deployment, database migration, production release or live payment activation was performed.
