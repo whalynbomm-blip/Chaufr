@@ -1,10 +1,10 @@
 # Chaufr Android Physical-Device Acceptance Checklist
 
 Target device: Samsung Galaxy A26 (SM-A266B), Android 16  
-Build under test: passenger and driver debug APKs from PR #2, branch `feature/mobile-backend-account-fare-fixes`, application code head `ec02a2533f26ba7bc889b382cdf9b1dfa145b7fc`.  
-Artifact: `chaufr-android-debug-apks`, ID `16801467741` (52,126,567 bytes).  
-Artifact SHA-256: `31d3c9e9a4c6328227a0b61216ea5215480e71ba26a4e08b4b44633a46b12765`.  
-Workflow: [Android app builds run 49375444876](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49375444876). Expires 14 March 2027.
+Build under test: passenger and driver debug APKs from PR #2, branch `feature/mobile-backend-account-fare-fixes`, application code head `fc79199f60d2ce87e8e8dee7fcfed2170da6c1a8`.  
+Artifact: `chaufr-android-debug-apks`, ID `16801473400` (52,126,906 bytes).  
+Artifact SHA-256: `b5d95c36d1535c19aeb883df88c9de2e61ce9b07078db31a0baf7c2d19a348ab`.  
+Workflow: [Android app builds run 49376895501](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376895501). Expires 14 March 2027.
 
 This checklist is a manual acceptance plan. None of the physical-device tests below are considered passed until a tester performs them and records the result. Use test accounts and test data only. Do not use live payments.
 
