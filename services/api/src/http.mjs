@@ -91,7 +91,7 @@ export const developmentFareConfig = () => ({
   },
 });
 
-export function createAppServer({ fareConfig = developmentFareConfig(), database = null, routesService = createOpenStreetMapRoutesService(), trustProxy = process.env.NODE_ENV === "production", geocodingFetch = globalThis.fetch } = {}) {
+export function createAppServer({ fareConfig = developmentFareConfig(), database = null, routesService = createOpenStreetMapRoutesService(), trustProxy = process.env.NODE_ENV === "production", geocodingFetch = globalThis.fetch, paystackServiceOverride = null } = {}) {
   const authService = database ? createAuthService(database) : null;
   const driverService = database ? createDriverService(database, undefined, fareConfig) : null;
   const ownerService = database ? createOwnerService(database, fareConfig) : null;
@@ -101,7 +101,9 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
   const safetyService = database ? createSafetyService(database) : null;
   const mobilityService = database ? createMobilityService(database, routesService, pushService, smsSender) : null;
   const tripService = database ? createTripService(database, fareConfig, routesService, pushService) : null;
-  const paystackService = database ? createPaystackService(database) : null;
+  // Allow isolated HTTP tests to inject a fake provider without requiring a database or live credentials.
+  // Production startup does not supply this override; it always uses the database-backed service.
+  const paystackService = paystackServiceOverride ?? (database ? createPaystackService(database) : null);
   const verificationService = database ? createDriverVerificationService(database) : null;
   const ratingService = database ? createRatingService(database) : null;
   const supportService = database ? createSupportService(database) : null;
