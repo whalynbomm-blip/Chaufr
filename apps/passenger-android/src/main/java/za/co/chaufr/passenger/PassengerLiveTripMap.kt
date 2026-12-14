@@ -47,8 +47,8 @@ import java.time.Duration
 @Composable
 fun PassengerLiveTripMap(snapshot: JSONObject) {
     val route = snapshot.optJSONObject("route") ?: JSONObject()
-    val pickup = route.optJSONObject("pickup")?.let { LatLng(it.optDouble("latitude"), it.optDouble("longitude")) }
-    val destination = route.optJSONObject("destination")?.let { LatLng(it.optDouble("latitude"), it.optDouble("longitude")) }
+    val pickup = readPassengerMapPoint(route.optJSONObject("pickup"))
+    val destination = readPassengerMapPoint(route.optJSONObject("destination"))
     val driver = snapshot.optJSONObject("driver")
     val location = driver?.optJSONObject("location")
     val driverPoint = location?.let {
@@ -110,6 +110,14 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
             Text("Progress uses the driver's GPS position matched to the supplied road route. If fresh GPS or route geometry is unavailable, progress and live ETA are not estimated.", color = Color(0xFF64748B))
         }
     }
+}
+
+private fun readPassengerMapPoint(value: JSONObject?): LatLng? {
+    if (value == null) return null
+    val latitude = value.optDouble("latitude", Double.NaN)
+    val longitude = value.optDouble("longitude", Double.NaN)
+    return if (latitude.isFinite() && latitude in -90.0..90.0 &&
+        longitude.isFinite() && longitude in -180.0..180.0) LatLng(latitude, longitude) else null
 }
 
 private fun decodeTripPolyline(encoded: String): List<LatLng> {
