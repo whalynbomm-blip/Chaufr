@@ -358,22 +358,36 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
       configured();
       if (owner?.role !== "owner") throw new AuthError("Owner access required", 403);
       if (!uuid.test(tripId ?? "")) throw new AuthError("Invalid trip ID");
-      const trip = await pool.query(
-        "SELECT t.id,t.driver_user_id,t.driver_earnings,t.fare_snapshot->>'rewardRedemption' AS reward_redemption,a.paystack_recipient_code " +
-        "FROM trips t JOIN driver_payout_accounts a ON a.driver_user_id=t.driver_user_id AND a.status='verified' " +
-        "WHERE t.id=$1 AND t.status='completed' AND t.payment_status='paid'",
-        [tripId],
-      );
-      if (!trip.rowCount || trip.rows[0].reward_redemption === "true") throw new AuthError("A completed, paid standard trip and verified driver bank account are required", 409);
-      const row = trip.rows[0];
-      const amountMinor = minor(row.driver_earnings);
-      if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new AuthError("Trip has no payable driver earnings", 409);
-      const reference = "chaufd_" + randomBytes(16).toString("hex");
-      await pool.query(
-        "INSERT INTO driver_payouts(driver_user_id,source_type,source_id,amount_minor,provider_reference,initiated_by,status) " +
-        "VALUES($1,'driver_earnings',$2,$3,$4,$5,'processing')",
-        [row.driver_user_id,tripId,amountMinor,reference,owner.id],
-      );
+      const client = await pool.connect();
+      let row, amountMinor, reference;
+      try {
+        await client.query("BEGIN");
+        const trip = await client.query(
+          "SELECT t.id,t.driver_user_id,t.driver_earnings,t.fare_snapshot->>'rewardRedemption' AS reward_redemption,a.paystack_recipient_code " +
+          "FROM trips t JOIN driver_payout_accounts a ON a.driver_user_id=t.driver_user_id AND a.status='verified' " +
+          "WHERE t.id=$1 AND t.status='completed' AND t.payment_status='paid' FOR UPDATE OF t",
+          [tripId],
+        );
+        if (!trip.rowCount || trip.rows[0].reward_redemption === "true") throw new AuthError("A completed, paid standard trip and verified driver bank account are required", 409);
+        row = trip.rows[0];
+        const existing = await client.query(
+          "SELECT id,status FROM driver_payouts WHERE source_type='driver_earnings' AND source_id=$1 AND status IN ('processing','paid') LIMIT 1",
+          [tripId],
+        );
+        if (existing.rowCount) throw new AuthError("This trip already has a pending or completed driver payout", 409);
+        amountMinor = minor(row.driver_earnings);
+        if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new AuthError("Trip has no payable driver earnings", 409);
+        reference = "chaufd_" + randomBytes(16).toString("hex");
+        await client.query(
+          "INSERT INTO driver_payouts(driver_user_id,source_type,source_id,amount_minor,provider_reference,initiated_by,status) " +
+          "VALUES($1,'driver_earnings',$2,$3,$4,$5,'processing')",
+          [row.driver_user_id,tripId,amountMinor,reference,owner.id],
+        );
+        await client.query("COMMIT");
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch {}
+        throw error;
+      } finally { client.release(); }
       try {
         const transfer = await call("/transfer","POST",{
           source:"balance",amount:amountMinor,recipient:row.paystack_recipient_code,
