@@ -90,6 +90,23 @@ test("fare quote endpoint rate limits unauthenticated requests", async () => {
   });
 });
 
+test("trusted proxy rate limits route requests per forwarded client IP", async () => {
+  await withServer(async (base) => {
+    const payload = { distanceKm: 2, durationMinutes: 5, vehicleCategory: "standard" };
+    const quote = async (ip) => fetch(base + "/v1/fare-quotes", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": ip },
+      body: JSON.stringify(payload),
+    });
+    for (let i = 0; i < 30; i += 1) {
+      assert.equal((await quote("203.0.113.10")).status, 200, "first client request should be allowed");
+      assert.equal((await quote("203.0.113.11")).status, 200, "second client request should be allowed");
+    }
+    assert.equal((await quote("203.0.113.10")).status, 429, "first client should reach its own limit");
+    assert.equal((await quote("203.0.113.11")).status, 429, "second client should reach its own limit");
+  }, { trustProxy: true });
+});
+
 test("unknown routes return 404", async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/not-a-route`);
