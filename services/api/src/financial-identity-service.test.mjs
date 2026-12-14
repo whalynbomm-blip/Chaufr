@@ -216,6 +216,50 @@ test("failed Paystack charge webhook claims its event and updates payment record
   assert.equal(calls.some((call) => call.query === "ROLLBACK"), false);
 });
 
+test("verified Paystack success recovers an intent previously marked failed", async () => {
+  const intentId = "11111111-1111-4111-8111-111111111111";
+  const userId = "22222222-2222-4222-8222-222222222222";
+  const activationId = "33333333-3333-4333-8333-333333333333";
+  const calls = [];
+  const client = {
+    async query(sql, params = []) {
+      const query = String(sql);
+      calls.push({ query, params });
+      if (query.includes("INSERT INTO payment_provider_events")) return { rowCount: 1, rows: [{ id: "event-success" }] };
+      if (query.includes("SELECT * FROM payment_intents")) return { rowCount: 1, rows: [{
+        id: intentId, amount_minor: 3000, user_id: userId, purpose: "driver_activation",
+        trip_id: null, activation_id: activationId, status: "failed", provider_reference: "chf_late_success",
+      }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() {},
+  };
+  const pool = {
+    async query(sql) {
+      assert.match(sql, /FROM payment_intents WHERE id=\\$1/);
+      return { rowCount: 1, rows: [{
+        id: intentId, amount_minor: 3000, user_id: userId, purpose: "driver_activation",
+        trip_id: null, activation_id: activationId, status: "failed", provider_reference: "chf_late_success",
+      }] };
+    },
+    async connect() { return client; },
+  };
+  const raw = Buffer.from(JSON.stringify({ event: "charge.success", data: { id: 987656, reference: "chf_late_success" } }));
+  const signature = createHmac("sha512", "test_secret").update(raw).digest("hex");
+  const service = createPaystackService(pool, { enabled: true, secretKey: "test_secret",
+    fetchImpl: async () => ({ ok: true, json: async () => ({ status: true, data: {
+      status: "success", currency: "ZAR", amount: 3000, reference: "chf_late_success",
+      metadata: { chaufrIntentId: intentId, purpose: "driver_activation", userId, tripId: null },
+    } }) }),
+  });
+  const result = await service.handleWebhook(raw, signature);
+  assert.equal(result.received, true);
+  assert.ok(calls.some(({ query }) => query.includes("UPDATE payment_intents SET status='paid'")));
+  assert.ok(calls.some(({ query }) => query.includes("UPDATE driver_daily_activations SET status='paid'")));
+  assert.ok(calls.some(({ query }) => query.includes("INSERT INTO financial_ledger") && query.includes("driver_activation_revenue")));
+  assert.ok(calls.some(({ query }) => query === "COMMIT"));
+});
+ 
 test("Paystack timestamped webhook signature uses the dedicated webhook secret", async () => {
   const pool = { query: async () => ({ rows: [], rowCount: 0 }) };
   const service = createPaystackService(pool, { enabled: true, secretKey: "api_secret", webhookSecret: "whsec_test" });
