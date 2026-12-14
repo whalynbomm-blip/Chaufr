@@ -3,7 +3,6 @@ package za.co.chaufr.passenger
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,9 +29,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.maplibre.android.MapLibre
@@ -45,12 +41,7 @@ import org.maplibre.android.maps.MapView.OnDidFailLoadingMapListener
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.annotations.PolylineOptions
-import java.net.URLEncoder
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.nio.charset.StandardCharsets
-import java.net.URL
-import javax.net.ssl.HttpsURLConnection
 
 data class ChaufrLatLng(val latitude: Double, val longitude: Double) {
     fun toMapLibre() = LatLng(latitude, longitude)
@@ -163,8 +154,8 @@ fun OpenStreetMapRoutePicker(
                                 liveMap.addOnMapClickListener { tapped ->
                                     scope.launch {
                                         try {
-                                            val place = reverseGeocode(tapped.latitude, tapped.longitude)
-                                            choose(OSMPlace(place, ChaufrLatLng(tapped.latitude, tapped.longitude)))
+                                            val place = ChaufrApi.reverseGeocode(BuildConfig.CHAUFR_API_BASE_URL, tapped.latitude, tapped.longitude)
+                                            choose(OSMPlace(place.optString("label", "Selected map location"), ChaufrLatLng(tapped.latitude, tapped.longitude)))
                                         } catch (_: Exception) {
                                             mapError = "Could not identify that place. Search for an address or try again when connected."
                                         }
@@ -206,7 +197,18 @@ fun OpenStreetMapRoutePicker(
                     scope.launch {
                         searching = true
                         mapError = ""
-                        try { searchResults = searchPlaces(searchText) }
+                        try {
+                            val response = ChaufrApi.searchPlaces(BuildConfig.CHAUFR_API_BASE_URL, searchText)
+                            val results = response.optJSONArray("results") ?: JSONArray()
+                            searchResults = (0 until results.length()).mapNotNull { index ->
+                                val item = results.optJSONObject(index) ?: return@mapNotNull null
+                                val latitude = item.optDouble("latitude", Double.NaN)
+                                val longitude = item.optDouble("longitude", Double.NaN)
+                                if (!latitude.isFinite() || !longitude.isFinite() ||
+                                    latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return@mapNotNull null
+                                OSMPlace(item.optString("label", "Selected map location"), ChaufrLatLng(latitude, longitude))
+                            }
+                        }
                         catch (_: Exception) { mapError = "Address search is unavailable. Check your connection or tap the map to choose a point." }
                         finally { searching = false }
                     }
@@ -228,105 +230,6 @@ fun OpenStreetMapRoutePicker(
             Text("If map tiles or address search do not load, the community map service may be temporarily unavailable. Check your connection and try again.", color = Color(0xFF718096))
         }
     }
-}
-
-private const val NOMINATIM_HOST = "nominatim.openstreetmap.org"
-
-// Nominatim's public service policy requires applications to stay at or below
-// one request per second. A shared gate covers both search and reverse lookup.
-private object NominatimRequestGate {
-    private val mutex = Mutex()
-    private var lastRequestStartedAt = 0L
-
-    suspend fun awaitSlot() {
-        mutex.withLock {
-            val now = SystemClock.elapsedRealtime()
-            val waitMillis = 1_000L - (now - lastRequestStartedAt)
-            if (lastRequestStartedAt > 0L && waitMillis > 0L) delay(waitMillis)
-            lastRequestStartedAt = SystemClock.elapsedRealtime()
-        }
-    }
-}
-private const val CHAUFR_USER_AGENT = "ChaufrAndroid/0.1.0 (https://github.com/whalynbomm-blip/Chaufr)"
-
-private fun openNominatimConnection(urlValue: String): HttpsURLConnection {
-    val url = URL(urlValue)
-    require(url.protocol == "https" && url.host == NOMINATIM_HOST && url.port in listOf(-1, 443)) {
-        "Address lookup URL is not an approved HTTPS endpoint"
-    }
-    val connection = url.openConnection() as? HttpsURLConnection
-        ?: throw IOException("Address lookup requires HTTPS")
-    connection.instanceFollowRedirects = false
-    connection.connectTimeout = 8000
-    connection.readTimeout = 10000
-    connection.requestMethod = "GET"
-    connection.setRequestProperty("User-Agent", CHAUFR_USER_AGENT)
-    connection.setRequestProperty("Accept", "application/json")
-    connection.setRequestProperty("Cache-Control", "no-cache")
-    return connection
-}
-
-private const val MAX_NOMINATIM_QUERY_CHARS = 200
-private const val MAX_NOMINATIM_RESPONSE_BYTES = 1_048_576
-
-private fun readSuccessfulResponse(connection: HttpsURLConnection): String {
-    val status = connection.responseCode
-    if (status !in 200..299) {
-        throw IOException("Address lookup failed with HTTP $status")
-    }
-
-    // Never trust a public geocoding response to have a small body just because
-    // the request asks for a limited number of results.
-    val output = ByteArrayOutputStream()
-    connection.inputStream.use { input ->
-        val buffer = ByteArray(8_192)
-        var totalBytes = 0
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            if (count > MAX_NOMINATIM_RESPONSE_BYTES - totalBytes) {
-                throw IOException("Address lookup response exceeded the size limit")
-            }
-            output.write(buffer, 0, count)
-            totalBytes += count
-        }
-    }
-    return String(output.toByteArray(), StandardCharsets.UTF_8)
-}
-
-private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Dispatchers.IO) {
-    val normalizedQuery = query.trim()
-    require(normalizedQuery.isNotEmpty() && normalizedQuery.length <= MAX_NOMINATIM_QUERY_CHARS) {
-        "Address search must contain between 1 and $MAX_NOMINATIM_QUERY_CHARS characters"
-    }
-    val encoded = URLEncoder.encode(normalizedQuery, "UTF-8")
-    NominatimRequestGate.awaitSlot()
-    val connection = openNominatimConnection(
-        "https://$NOMINATIM_HOST/search?q=$encoded&format=jsonv2&limit=5&countrycodes=za"
-    )
-    try {
-        val json = JSONArray(readSuccessfulResponse(connection))
-        (0 until json.length()).mapNotNull { index ->
-            val item = json.optJSONObject(index) ?: return@mapNotNull null
-            val lat = item.optString("lat").toDoubleOrNull() ?: return@mapNotNull null
-            val lon = item.optString("lon").toDoubleOrNull() ?: return@mapNotNull null
-            if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
-            val label = item.optString("display_name").trim().ifBlank { "Selected map location" }
-            OSMPlace(label, ChaufrLatLng(lat, lon))
-        }
-    } finally { connection.disconnect() }
-}
-
-private suspend fun reverseGeocode(latitude: Double, longitude: Double): String = withContext(Dispatchers.IO) {
-    require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "Invalid map coordinates" }
-    NominatimRequestGate.awaitSlot()
-    val connection = openNominatimConnection(
-        "https://$NOMINATIM_HOST/reverse?lat=$latitude&lon=$longitude&format=jsonv2"
-    )
-    try {
-        val json = org.json.JSONObject(readSuccessfulResponse(connection))
-        json.optString("display_name").ifBlank { "Selected map location" }
-    } finally { connection.disconnect() }
 }
 
 private fun decodePolyline(encoded: String): List<ChaufrLatLng> {
