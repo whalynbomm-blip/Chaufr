@@ -117,7 +117,12 @@ export function createMobilityService(pool, routesService, pushService = null, s
       if (!weekdays.length || weekdays.some((day) => !Number.isInteger(day) || day < 1 || day > 7)) throw new AuthError("Select one or more weekdays (Monday=1, Sunday=7)");
       const start = String(input.startsOn ?? "");
       const end = String(input.endsOn ?? "");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) throw new AuthError("Choose a valid recurring ride date range");
+      const isCalendarDate = (value) => {
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+        const parsed = new Date(value + "T00:00:00.000Z");
+        return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+      };
+      if (!isCalendarDate(start) || !isCalendarDate(end) || end < start) throw new AuthError("Choose a valid recurring ride date range");
       const localTime = String(input.localTime ?? "");
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(localTime)) throw new AuthError("Choose a pickup time in HH:MM format");
       if ((Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / 86400000 > 180) throw new AuthError("Recurring rides can be set up for a maximum of 180 days at a time");
