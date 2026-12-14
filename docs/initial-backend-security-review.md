@@ -22,7 +22,7 @@ Registration currently creates an account and returns a session without proving 
 **Action:** add verified-email/phone workflows, secure password-reset tokens, one-time-use/expiry, delivery provider integration, recovery abuse controls, and test that reset revokes all active sessions.
 
 ### 3. Session lifetime and credential recovery need production review (medium)
-Sessions currently have a 30-day expiry. The API supports listing active sessions, revoking another session, revoking all other sessions and logout. Credential recovery is not implemented, so there is no password-reset path that revokes every active session.
+Sessions now have a 7-day absolute expiry. The API supports listing active sessions, revoking another session, revoking all other sessions and logout. Credential recovery is not implemented, so there is no password-reset path that revokes every active session.
 **Action:** define a shorter/renewable production session policy with owner approval, implement credential recovery, and revoke all sessions after a successful password reset or confirmed compromise.
 
 ### 4. Production owner provisioning remains an operational gate
