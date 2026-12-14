@@ -1,6 +1,6 @@
 # Chaufr core completion checklist
 
-Status updated 14 December 2026 on `feature/mobile-backend-account-fare-fixes`, commit `be09c6f07a42a7d5746a2042eba54af650acd34f`. API tests and Docker build passed on this head; fare-engine/PostgreSQL integration tests passed while the container build was finishing; Android builds and CodeQL were still running at the time of this update. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
+Status reviewed 14 December 2026 on `feature/mobile-backend-account-fare-fixes`, repository head `97a3c7b7be3bd203a0e4fb13cefb8c8b4e6e4d00`. API tests/Docker and fare-engine/PostgreSQL checks passed on the preceding code head; Android build and CodeQL results for the latest code head must be checked in GitHub Actions before calling them passed. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
 
 Payment gateway activation is deliberately reserved for the final stage. Android builds default to `chaufrPaymentsEnabled=false`; server payments remain disabled unless separately and explicitly configured.
 
@@ -61,12 +61,12 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [x] Passenger history includes persisted payment status.
 - [x] Scheduled reminder persistence and dispatch.
 - [x] Bounded process-local fallback limiter for isolated development/test servers.
-- [x] Shared PostgreSQL-backed rate limiting for login, registration, route previews and trusted-contact SMS across API instances (migration 0033).
+- [x] Shared PostgreSQL-backed rate limiting for login, registration, route previews, trusted-contact SMS, Paystack webhooks and public geocoding across API instances (migration 0033 plus API limiter configuration).
 - [x] Migration 0031 contains RLS enablement and direct-client-grant revocation for the 37 public tables.
 - [ ] Migration 0032 (`scheduled_reminder_delivery_retry`) is committed but staging application has not been verified; apply only after owner approval and confirm the migration ledger.
 - [ ] Re-verify live staging RLS policy behavior and migration ledger; repository migration tests do not prove live database enforcement.
 - [ ] Finish account recovery and phone/email ownership verification.
-- [ ] Verify migration 0033 on staging and confirm shared limits across multiple deployed API instances.
+- [ ] Verify migrations 0033–0034 on staging and confirm shared limits across multiple deployed API instances plus RLS/privilege restrictions on the rate-limit table.
 - [ ] Add production monitoring and stronger operational abuse controls.
 - [ ] Verify migration ledger consistency, backup/restore strategy and a restore drill.
 - [ ] Confirm the Render staging service deploys from the configured branch and reports `/health` with database connected. Current Render health has not been verified in this GitHub-only work.
@@ -82,7 +82,7 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [x] Fare-engine/PostgreSQL tests: [49379275465](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275465) passed.
 - [x] Passenger and driver Android debug APK builds and artifact upload: [49379275456](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275456) passed. These are debug/test APKs, not signed production releases.
 - [x] CodeQL JavaScript and Java/Kotlin analyses and GitHub Security uploads: [49379275391](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275391) passed.
-- [ ] One current Android missing-certificate-pinning review finding remains unresolved on the public Nominatim address-search call. The request is restricted to the exact HTTPS host/default port, redirects are disabled, Android CA-chain and hostname validation remain enabled, timeouts and response size are bounded, and responses are validated. Static pins are intentionally not added to a community-operated endpoint without managed certificate rotation. Before release, use a controlled geocoding endpoint with managed pin rotation or obtain explicit security-risk acceptance. CI success does not mean zero security alerts.
+- [x] Removed the direct Android-to-Nominatim address lookup path; address search/reverse geocoding now goes through the Chaufr API. The outdated Android certificate-pinning review thread was resolved. The API still uses the public Nominatim endpoint without a static pin; managed geocoding or explicit security review remains a production decision. CI success does not mean zero security alerts.
 - [ ] Complete end-to-end passenger-to-driver staging tests, concurrency/failure-path tests and physical Android acceptance.
 
 ## 10. Release preparation
