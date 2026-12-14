@@ -10,8 +10,9 @@ This section is authoritative for the current feature branch. Older dated snapsh
 - Fare-engine/PostgreSQL tests passed on the latest commit: [run 49394167289](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49394167289).
 - Android build and CodeQL workflows have not yet produced confirmed completed results for this exact commit; pending or missing checks are not passes.
 - Payment checkout creation is serialized with a PostgreSQL advisory lock. Existing pending intents are reused only while their checkout is unexpired. An expired or ambiguous pending intent blocks another checkout until reconciliation, reducing duplicate-charge risk. Regression tests cover concurrent requests, ambiguous provider initialization and expired pending intents.
-- Migrations `0033` and `0034` are committed and documented. Their application to live staging and resulting RLS/role grants have not been verified.
+- Migrations `0033`–`0035` are committed and documented. Migration `0035` also revokes PUBLIC/client-role access to public-schema sequences and functions and hardens default privileges. Their application to live staging and resulting RLS/role grants have not been verified.
 - Android address search/reverse geocoding uses the Chaufr API proxy rather than calling public Nominatim directly. The API's public Nominatim upstream still has no static certificate pin; decide on a managed provider or documented risk acceptance before production.
+- New migration `0035` adds sequence/function privilege lockdown, with a PostgreSQL integration assertion for PUBLIC ACLs. CI for the latest commit is pending; this code change is not yet verified by a completed CI run.
 - No staging deployment, live database migration, payment activation, PR merge or production release was performed during this audit.
 - Remaining release gates include live staging health/migration/RLS checks, payment reconciliation operations, physical-device acceptance, account recovery and email/phone ownership verification, Firebase/Twilio delivery, signed APK setup, backup/restore evidence, privacy/legal review and full end-to-end testing.
 
