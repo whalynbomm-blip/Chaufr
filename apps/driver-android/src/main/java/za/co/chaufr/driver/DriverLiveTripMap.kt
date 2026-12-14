@@ -259,9 +259,6 @@ private fun OpenMapLibreTripView(
             }
         }
     }
-    if (!mapHasInternet) {
-        Text("No internet connection. The live map will appear when you reconnect.", color = Color(0xFFB3261E), fontWeight = FontWeight.SemiBold)
-    }
     if (mapError.isNotBlank()) {
         Text(mapError, color = Color(0xFFB3261E), fontWeight = FontWeight.SemiBold)
     }
