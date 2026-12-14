@@ -1,6 +1,7 @@
 import { createSign } from "node:crypto";
 
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const GOOGLE_OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 export function createFcmSender({ credentialsJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON, fetchImpl = fetch, now = () => Date.now() } = {}) {
   let credentials = null;
@@ -20,7 +21,7 @@ export function createFcmSender({ credentialsJson = process.env.FIREBASE_SERVICE
     const claims = encode({
       iss: credentials.client_email,
       scope: "https://www.googleapis.com/auth/firebase.messaging",
-      aud: credentials.token_uri || "https://oauth2.googleapis.com/token",
+      aud: GOOGLE_OAUTH_TOKEN_URL,
       iat: issuedAt,
       exp: issuedAt + 3600,
     });
@@ -29,7 +30,7 @@ export function createFcmSender({ credentialsJson = process.env.FIREBASE_SERVICE
     signer.update(unsigned);
     signer.end();
     const assertion = unsigned + "." + signer.sign(credentials.private_key, "base64url");
-    const response = await fetchImpl(credentials.token_uri || "https://oauth2.googleapis.com/token", {
+    const response = await fetchImpl(GOOGLE_OAUTH_TOKEN_URL, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
