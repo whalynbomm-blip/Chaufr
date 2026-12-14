@@ -2,7 +2,8 @@ import {
   createAccessToken, hashAccessToken, hashPassword, verifyPassword,
 } from "./auth-crypto.mjs";
 
-const SESSION_DAYS = 30;
+// Limit bearer-token exposure if a device is lost; users can revoke sessions sooner.
+const SESSION_DAYS = 7;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^\+[1-9]\d{7,14}$/;
 const dummyPasswordHashPromise = hashPassword("chaufr-invalid-login-dummy");
