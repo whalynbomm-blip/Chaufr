@@ -161,6 +161,32 @@ test("driver verification documents cannot be uploaded by a passenger", async ()
   );
 });
 
+test("failed Paystack charge webhook claims its event and updates payment records atomically", async () => {
+  const calls = [];
+  const client = {
+    async query(sql, params = []) {
+      const query = String(sql); calls.push({ query, params });
+      if (query.includes("INSERT INTO payment_provider_events")) return { rowCount: 1, rows: [{ id: "event-1" }] };
+      if (query.includes("UPDATE payment_intents")) return { rowCount: 1, rows: [{
+        id: "intent-1", purpose: "passenger_trip", trip_id: "trip-1",
+      }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() {},
+  };
+  const pool = { connect: async () => client, query: async () => { throw new Error("pool query must not be used"); } };
+  const service = createPaystackService(pool, { enabled: true, secretKey: "test_secret" });
+  const raw = Buffer.from(JSON.stringify({ event: "charge.failed", data: { id: 123, reference: "chf_failed" } }));
+  const signature = createHmac("sha512", "test_secret").update(raw).digest("hex");
+  const result = await service.handleWebhook(raw, signature);
+  assert.equal(result.received, true);
+  assert.ok(calls.some((call) => call.query.includes("INSERT INTO payment_provider_events") && call.params[0] === "charge.failed:123"));
+  assert.ok(calls.some((call) => call.query.includes("UPDATE payment_intents")));
+  assert.ok(calls.some((call) => call.query.includes("UPDATE trips")));
+  assert.ok(calls.some((call) => call.query === "COMMIT"));
+  assert.equal(calls.some((call) => call.query === "ROLLBACK"), false);
+});
+
 test("Paystack timestamped webhook signature uses the dedicated webhook secret", async () => {
   const pool = { query: async () => ({ rows: [], rowCount: 0 }) };
   const service = createPaystackService(pool, { enabled: true, secretKey: "api_secret", webhookSecret: "whsec_test" });
