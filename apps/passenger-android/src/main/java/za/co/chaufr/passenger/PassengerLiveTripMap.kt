@@ -79,7 +79,6 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
             Text("LIVE TRIP MAP", color = Color(0xFF14243A), fontWeight = FontWeight.Bold)
             OpenMapLibreTripView(pickup, destination, driverPoint, points)
             Text("If map tiles are unavailable, your trip status and route estimate remain available. Reconnect and try again.", color = Color(0xFF64748B))
-            if (mapError.isNotBlank()) Text(mapError, color = Color(0xFFB42318))
             if (!mapHasInternet) Text("Map unavailable offline. Your trip details and last known driver location remain available; reconnect to load map tiles.", color = Color(0xFFB45309), fontWeight = FontWeight.SemiBold)
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -233,6 +232,7 @@ private fun OpenMapLibreTripView(
         },
         update = { }
     )
+    if (mapError.isNotBlank()) Text(mapError, color = Color(0xFFB42318))
     LaunchedEffect(liveMap, pickup, destination, movingPoint, routePoints) {
         val map = liveMap ?: return@LaunchedEffect
         map.clear()
