@@ -198,59 +198,76 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
         finally { client.release(); }
         return { received: true, event: event.event };
       }
-      if (event.event?.startsWith("transfer.")) {
-        const status = event.event === "transfer.success" ? "paid" : event.event === "transfer.failed" ? "failed" : "reversed";
-        // Provider webhooks may arrive late or out of order. Never let a delayed
-        // failure overwrite a successful payout; only a paid transfer may reverse.
-        const payout = await pool.query(
-          "UPDATE driver_payouts SET status=$1,provider_transfer_code=$2,updated_at=now() " +
-          "WHERE provider_reference=$3 AND (status='processing' OR (status='paid' AND $1='reversed')) " +
-          "RETURNING id,source_type,source_id,driver_user_id,amount_minor",
-          [status, data.transfer_code ?? null, data.reference],
-        );
-        if (payout.rowCount && status === "paid") {
-          await pool.query(
-            "INSERT INTO financial_ledger(account_type,direction,amount_minor,source_reference) VALUES('driver_earnings','debit',$1,$2) ON CONFLICT(account_type,source_reference) DO NOTHING",
-            [payout.rows[0].amount_minor, "paystack-transfer:" + data.reference],
+      if (event.event?.startsWith("transfer.") || event.event?.startsWith("refund.")) {
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          const claimed = await client.query(
+            "INSERT INTO payment_provider_events(provider,event_id,event_type) VALUES('paystack',$1,$2) " +
+            "ON CONFLICT(provider,event_id) DO NOTHING RETURNING id",
+            [eventId, event.event],
           );
-        }
-        if (payout.rowCount && status === "reversed") {
-          const priorDebit = await pool.query(
-            "SELECT id FROM financial_ledger WHERE account_type='driver_earnings' AND direction='debit' AND source_reference=$1 LIMIT 1",
-            ["paystack-transfer:" + data.reference],
-          );
-          if (priorDebit.rowCount) {
-            await pool.query(
-              "INSERT INTO financial_ledger(account_type,direction,amount_minor,source_reference) VALUES('driver_earnings','credit',$1,$2) ON CONFLICT(account_type,source_reference) DO NOTHING",
-              [payout.rows[0].amount_minor, "paystack-transfer-reversal:" + data.reference],
-            );
+          if (!claimed.rowCount) {
+            await client.query("COMMIT");
+            return { received: true, event: event.event, duplicate: true };
           }
-        }
-        if (payout.rowCount && payout.rows[0].source_type === "reward_commission") {
-          if (status === "paid") await pool.query("UPDATE reward_driver_commission_requests SET status='paid',updated_at=now() WHERE id=$1 AND status='processing'", [payout.rows[0].source_id]);
-          if (status === "failed" || status === "reversed") await pool.query("UPDATE reward_driver_commission_requests SET status='approved',updated_at=now() WHERE id=$1 AND status='processing'", [payout.rows[0].source_id]);
-        }
-      }
-      if (event.event?.startsWith("refund.")) {
-        const status = event.event === "refund.processed" ? "processed" : event.event === "refund.failed" ? "failed" : "processing";
-        // A refund's terminal state must not be rolled back by a delayed
-        // processing/failed webhook. Ledger and payment settlement follow only
-        // an actual transition from processing.
-        const refund = await pool.query(
-          "UPDATE payment_refunds SET status=$1,provider_refund_id=$2,updated_at=now() " +
-          "WHERE provider_reference=$3 AND status='processing' RETURNING id,payment_intent_id,trip_id,amount_minor",
-          [status, String(data.id ?? ""), data.reference],
-        );
-        if (refund.rowCount && status === "processed") {
-          await pool.query(
-            "INSERT INTO financial_ledger(trip_id,account_type,direction,amount_minor,source_reference) " +
-            "SELECT trip_id,'refund','debit',amount_minor,'paystack-refund:' || provider_reference FROM payment_refunds WHERE provider_reference=$1 " +
-            "ON CONFLICT(account_type,source_reference) DO NOTHING",
-            [data.reference],
-          );
-          await pool.query("UPDATE payment_intents SET status='refunded',updated_at=now() WHERE id=(SELECT payment_intent_id FROM payment_refunds WHERE provider_reference=$1)", [data.reference]);
-          await pool.query("UPDATE trips SET payment_status='refunded' WHERE id=(SELECT trip_id FROM payment_refunds WHERE provider_reference=$1)", [data.reference]);
-        }
+          if (event.event.startsWith("transfer.")) {
+            const status = event.event === "transfer.success" ? "paid" : event.event === "transfer.failed" ? "failed" : "reversed";
+            // Provider events can arrive late/out of order. Only a processing payout
+            // can become paid/failed; only a paid payout can become reversed.
+            const payout = await client.query(
+              "UPDATE driver_payouts SET status=$1,provider_transfer_code=$2,updated_at=now() " +
+              "WHERE provider_reference=$3 AND (status='processing' OR (status='paid' AND $1='reversed')) " +
+              "RETURNING id,source_type,source_id,driver_user_id,amount_minor",
+              [status, data.transfer_code ?? null, data.reference],
+            );
+            if (payout.rowCount && status === "paid") {
+              await client.query(
+                "INSERT INTO financial_ledger(account_type,direction,amount_minor,source_reference) VALUES('driver_earnings','debit',$1,$2) ON CONFLICT(account_type,source_reference) DO NOTHING",
+                [payout.rows[0].amount_minor, "paystack-transfer:" + data.reference],
+              );
+            }
+            if (payout.rowCount && status === "reversed") {
+              const priorDebit = await client.query(
+                "SELECT id FROM financial_ledger WHERE account_type='driver_earnings' AND direction='debit' AND source_reference=$1 LIMIT 1",
+                ["paystack-transfer:" + data.reference],
+              );
+              if (priorDebit.rowCount) {
+                await client.query(
+                  "INSERT INTO financial_ledger(account_type,direction,amount_minor,source_reference) VALUES('driver_earnings','credit',$1,$2) ON CONFLICT(account_type,source_reference) DO NOTHING",
+                  [payout.rows[0].amount_minor, "paystack-transfer-reversal:" + data.reference],
+                );
+              }
+            }
+            if (payout.rowCount && payout.rows[0].source_type === "reward_commission") {
+              if (status === "paid") await client.query("UPDATE reward_driver_commission_requests SET status='paid',updated_at=now() WHERE id=$1 AND status='processing'", [payout.rows[0].source_id]);
+              if (status === "failed" || status === "reversed") await client.query("UPDATE reward_driver_commission_requests SET status='approved',updated_at=now() WHERE id=$1 AND status='processing'", [payout.rows[0].source_id]);
+            }
+          } else {
+            const status = event.event === "refund.processed" ? "processed" : event.event === "refund.failed" ? "failed" : "processing";
+            // Keep refund state and all corresponding accounting changes atomic.
+            const refund = await client.query(
+              "UPDATE payment_refunds SET status=$1,provider_refund_id=$2,updated_at=now() " +
+              "WHERE provider_reference=$3 AND status='processing' RETURNING id,payment_intent_id,trip_id,amount_minor",
+              [status, String(data.id ?? ""), data.reference],
+            );
+            if (refund.rowCount && status === "processed") {
+              await client.query(
+                "INSERT INTO financial_ledger(trip_id,account_type,direction,amount_minor,source_reference) " +
+                "SELECT trip_id,'refund','debit',amount_minor,'paystack-refund:' || provider_reference FROM payment_refunds WHERE provider_reference=$1 " +
+                "ON CONFLICT(account_type,source_reference) DO NOTHING",
+                [data.reference],
+              );
+              await client.query("UPDATE payment_intents SET status='refunded',updated_at=now() WHERE id=$1", [refund.rows[0].payment_intent_id]);
+              await client.query("UPDATE trips SET payment_status='refunded' WHERE id=$1", [refund.rows[0].trip_id]);
+            }
+          }
+          await client.query("COMMIT");
+        } catch (error) {
+          try { await client.query("ROLLBACK"); } catch {}
+          throw error;
+        } finally { client.release(); }
+        return { received: true, event: event.event };
       }
       await pool.query("INSERT INTO payment_provider_events(provider,event_id,event_type) VALUES('paystack',$1,$2) ON CONFLICT(provider,event_id) DO NOTHING", [eventId,event.event]);
       return { received: true, event: event.event };
