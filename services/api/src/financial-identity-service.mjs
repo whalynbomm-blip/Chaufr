@@ -270,7 +270,12 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
               if (status === "failed" || status === "reversed") await client.query("UPDATE reward_driver_commission_requests SET status='approved',updated_at=now() WHERE id=$1 AND status='processing'", [payout.rows[0].source_id]);
             }
           } else {
-            const status = event.event === "refund.processed" ? "processed" : event.event === "refund.failed" ? "failed" : "processing";
+            const refundStatuses = { "refund.processed": "processed", "refund.failed": "failed" };
+            const status = refundStatuses[event.event];
+            if (!status) {
+              await client.query("COMMIT");
+              return { received: true, event: event.event, ignored: true };
+            }
             // Keep refund state and all corresponding accounting changes atomic.
             const refund = await client.query(
               "UPDATE payment_refunds SET status=$1,provider_refund_id=$2,updated_at=now() " +
