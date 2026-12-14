@@ -1,6 +1,6 @@
 # Chaufr core completion checklist
 
-Status reviewed 14 December 2026 on `feature/mobile-backend-account-fare-fixes`, repository head `97a3c7b7be3bd203a0e4fb13cefb8c8b4e6e4d00`. API tests/Docker and fare-engine/PostgreSQL checks passed on the preceding code head; Android build and CodeQL results for the latest code head must be checked in GitHub Actions before calling them passed. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
+Status reviewed 14 December 2026 on `feature/mobile-backend-account-fare-fixes`, audited code head `666da0ade574f207c51aa16de754f34c36397db8`; subsequent commits through `8e6745ba79238cff1178c5718bbca491db6c2fcd` update documentation only. API tests/Docker and fare-engine/PostgreSQL checks passed on the preceding code head; Android build and CodeQL results for the latest code head must be checked in GitHub Actions before calling them passed. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
 
 Payment gateway activation is deliberately reserved for the final stage. Android builds default to `chaufrPaymentsEnabled=false`; server payments remain disabled unless separately and explicitly configured.
 
