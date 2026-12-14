@@ -20,7 +20,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Let an active security scan finish; newer pushes queue rather than cancelling SARIF analysis.
+  cancel-in-progress: false
 
 jobs:
   analyze:
