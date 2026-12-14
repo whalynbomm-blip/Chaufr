@@ -10,7 +10,8 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    autoDeploy: true
+    # Require an owner-initiated deploy; pushes must not deploy staging automatically.
+    autoDeploy: false
     envVars:
       - key: NODE_ENV
         value: production
