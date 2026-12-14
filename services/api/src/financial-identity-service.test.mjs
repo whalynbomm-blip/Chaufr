@@ -251,7 +251,7 @@ test("ambiguous Paystack transfer errors keep driver payout processing to preven
   };
   const service = createPaystackService(pool, { enabled: true,
     secretKey: "test_secret",
-    fetchImpl: async () => { throw new Error("network timeout after request"); },
+    fetchImpl: async (_url, options) => { assert.ok(options.signal instanceof AbortSignal); assert.equal(options.signal.aborted, false); throw new Error("network timeout after request"); },
   });
   await assert.rejects(
     service.payDriverEarnings({ id: "66666666-6666-4666-8666-666666666666", role: "owner" },
