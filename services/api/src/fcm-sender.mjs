@@ -36,6 +36,7 @@ export function createFcmSender({ credentialsJson = process.env.FIREBASE_SERVICE
         grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
         assertion,
       }),
+      signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) throw new Error("Firebase OAuth token request failed");
     const result = await response.json();
@@ -68,6 +69,7 @@ export function createFcmSender({ credentialsJson = process.env.FIREBASE_SERVICE
               android: { priority: "HIGH" },
             },
           }),
+          signal: AbortSignal.timeout(12_000),
         });
         if (response.ok) sent += 1;
         else {
