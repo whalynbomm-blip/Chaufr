@@ -47,6 +47,8 @@ data class ChaufrLatLng(val latitude: Double, val longitude: Double) {
     fun toMapLibre() = LatLng(latitude, longitude)
 }
 
+private const val MAX_NOMINATIM_QUERY_CHARS = 200
+
 private data class OSMPlace(val label: String, val point: ChaufrLatLng)
 
 @Composable
