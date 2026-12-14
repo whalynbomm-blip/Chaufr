@@ -12,7 +12,8 @@ export function createSmsSender({accountSid=process.env.TWILIO_ACCOUNT_SID,authT
       const credentials=Buffer.from(accountSid+":"+authToken).toString("base64");
       const response=await fetchImpl("https://api.twilio.com/2010-04-01/Accounts/"+encodeURIComponent(accountSid)+"/Messages.json",{
         method:"POST",headers:{authorization:"Basic "+credentials,"content-type":"application/x-www-form-urlencoded"},
-        body:new URLSearchParams({To:to,From:from,Body:text}).toString()
+        body:new URLSearchParams({To:to,From:from,Body:text}).toString(),
+        signal: AbortSignal.timeout(12_000)
       });
       const result=await response.json().catch(()=>({}));
       if(!response.ok){const error=new Error(result.message||"SMS provider rejected the message");error.status=response.status;throw error;}
