@@ -38,6 +38,7 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       "0033_shared_api_rate_limits.sql",
       "0034_lock_down_rate_limit_bucket_privileges.sql",
       "0035_revoke_client_sequence_and_function_access.sql",
+      "0036_harden_active_schema_client_privileges.sql",
     ]) {
       assert.ok(first.includes(migration), `expected migration ${migration}`);
     }
@@ -69,6 +70,12 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       [schema],
     );
     assert.equal(rateLimitRls.rows[0]?.rls_enabled, true, "rate-limit buckets must have RLS enabled");
+
+    const coreTableRls = await pool.query(
+      "SELECT relrowsecurity AS rls_enabled FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname='users'",
+      [schema],
+    );
+    assert.equal(coreTableRls.rows[0]?.rls_enabled, true, "core user data must have RLS enabled");
 
     const clientRoleAcl = await pool.query(
       `SELECT r.rolname, EXISTS (
