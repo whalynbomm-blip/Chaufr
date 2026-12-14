@@ -265,7 +265,7 @@ test("scheduled ride remains dispatched for retry when driver-offer creation fai
 
 
 test("scheduled reminder delivery failure releases its claim for a later retry", async () => {
-  const claimTime = new Date("2026-12-11T10:00:00.000Z");
+  const claimTime = "2026-12-11 10:00:00.123456+00";
   const statements = [];
   const pool = {
     async query(sql, params = []) {
@@ -289,7 +289,7 @@ test("scheduled reminder delivery failure releases its claim for a later retry",
 });
 
 test("scheduled reminders are marked sent only after push delivery succeeds", async () => {
-  const claimTime = new Date("2026-12-11T10:00:00.000Z");
+  const claimTime = "2026-12-11 10:00:00.123456+00";
   const statements = [];
   const pool = {
     async query(sql, params = []) {
@@ -316,7 +316,7 @@ test("scheduled reminders are marked sent only after push delivery succeeds", as
 
 
 test("scheduled reminder is not marked sent when Firebase has no configured device", async () => {
-  const claimTime = new Date("2026-12-11T10:00:00.000Z");
+  const claimTime = "2026-12-11 10:00:00.123456+00";
   const statements = [];
   const pool = {
     async query(sql) {
