@@ -258,7 +258,13 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
           return json(response, 200, { trips: rows.rows });
         }
         if (request.method === "GET" && url.pathname === "/v1/owner/refunds") {
-          const rows = await database.query("SELECT r.id,r.trip_id,r.passenger_user_id,u.display_name AS passenger_name,r.amount_minor,r.currency,r.reason,r.status,r.created_at,r.updated_at FROM payment_refunds r JOIN users u ON u.id=r.passenger_user_id ORDER BY r.created_at DESC LIMIT 300");
+          const rows = await database.query(
+            "SELECT r.id,r.trip_id,r.payment_intent_id,r.passenger_user_id,u.display_name AS passenger_name," +
+            "r.amount_minor,r.currency,r.reason,r.status,r.provider_reference,r.provider_refund_id," +
+            "r.reviewed_by,r.created_at,r.updated_at " +
+            "FROM payment_refunds r JOIN users u ON u.id=r.passenger_user_id " +
+            "ORDER BY CASE r.status WHEN 'requested' THEN 0 WHEN 'processing' THEN 1 ELSE 2 END,r.updated_at ASC LIMIT 300"
+          );
           return json(response, 200, { refunds: rows.rows.map(row => ({...row, amount: Number(row.amount_minor)/100})) });
         }
         const refundReviewMatch = /^\/v1\/owner\/refunds\/([0-9a-f-]{36})$/i.exec(url.pathname);
