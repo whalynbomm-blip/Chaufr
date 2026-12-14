@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { isIP } from "node:net";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { calculateFare } from "./fare-calculator.mjs";
@@ -89,7 +90,7 @@ export const developmentFareConfig = () => ({
   },
 });
 
-export function createAppServer({ fareConfig = developmentFareConfig(), database = null, routesService = createOpenStreetMapRoutesService() } = {}) {
+export function createAppServer({ fareConfig = developmentFareConfig(), database = null, routesService = createOpenStreetMapRoutesService(), trustProxy = process.env.NODE_ENV === "production" } = {}) {
   const authService = database ? createAuthService(database) : null;
   const driverService = database ? createDriverService(database, undefined, fareConfig) : null;
   const ownerService = database ? createOwnerService(database, fareConfig) : null;
@@ -109,18 +110,31 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
   const authNetworkLimiter = createWindowRateLimiter({ limit: 300, windowMs: 15 * 60 * 1000, maxEntries: 10_000 });
   const authIdentityLimiter = createWindowRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, maxEntries: 50_000 });
   const routeLimiter = createWindowRateLimiter({ limit: 30, windowMs: 60 * 1000, maxEntries: 10_000 });
+  // Render terminates the public connection before forwarding requests to this
+  // process. In production, use the final validated X-Forwarded-For address
+  // added by that trusted proxy; never trust this header in local/untrusted mode.
+  const getClientAddress = (request) => {
+    if (trustProxy) {
+      const forwarded = request.headers["x-forwarded-for"];
+      const candidates = (Array.isArray(forwarded) ? forwarded.join(",") : forwarded ?? "").split(",");
+      const candidate = candidates.at(-1)?.trim();
+      if (candidate && isIP(candidate)) return candidate;
+    }
+    return request.socket.remoteAddress ?? "unknown";
+  };
   const checkAuthRateLimit = (request, route, identifier) => {
-    const networkKey = `${request.socket.remoteAddress ?? "unknown"}:${route}`;
+    const clientAddress = getClientAddress(request);
+    const networkKey = `${clientAddress}:${route}`;
     if (!authNetworkLimiter.consume(networkKey).allowed) throw new AuthError("Too many attempts from this network. Please try again later.", 429);
     const normalized = typeof identifier === "string" ? identifier.trim().toLowerCase() : "";
-    const identity = normalized || `invalid:${request.socket.remoteAddress ?? "unknown"}`;
+    const identity = normalized || `invalid:${clientAddress}`;
     const identityHash = createHash("sha256").update(identity).digest("hex");
     if (!authIdentityLimiter.consume(`${route}:${identityHash}`).allowed) {
       throw new AuthError("Too many attempts for these account details. Please try again later.", 429);
     }
   };
   const checkRouteRateLimit = (request) => {
-    const key = request.socket.remoteAddress ?? "unknown";
+    const key = getClientAddress(request);
     if (!routeLimiter.consume(key).allowed) throw new AuthError("Too many route requests. Please wait a minute and try again.", 429);
   };
   const getBearerToken = (request) => {
