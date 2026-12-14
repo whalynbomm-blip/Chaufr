@@ -17,6 +17,7 @@ import { createPaystackService, createDriverVerificationService } from "./financ
 import { createRatingService } from "./rating-service.mjs";
 import { createSupportService } from "./support-service.mjs";
 import { createWindowRateLimiter } from "./rate-limit.mjs";
+import { createDatabaseWindowRateLimiter } from "./database-rate-limit.mjs";
 
 const json = (response, status, body) => {
   response.writeHead(status, {
@@ -107,11 +108,15 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
   // Render and other reverse proxies may give every client the same socket
   // address. Keep a generous network-level ceiling, then enforce the strict
   // brute-force limit against a one-way hash of the account identifier.
-  const authNetworkLimiter = createWindowRateLimiter({ limit: 300, windowMs: 15 * 60 * 1000, maxEntries: 10_000 });
-  const authIdentityLimiter = createWindowRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, maxEntries: 50_000 });
-  const routeLimiter = createWindowRateLimiter({ limit: 30, windowMs: 60 * 1000, maxEntries: 10_000 });
-  // Prevent trusted-contact OTP endpoints from being abused to generate SMS costs.
-  const trustedContactSmsLimiter = createWindowRateLimiter({ limit: 3, windowMs: 15 * 60 * 1000, maxEntries: 50_000 });
+  // Use shared PostgreSQL buckets when the API database is available.
+  // Local fallback is retained only for isolated development/test servers.
+  const makeLimiter = (options) => database
+    ? createDatabaseWindowRateLimiter(database, options)
+    : createWindowRateLimiter(options);
+  const authNetworkLimiter = makeLimiter({ limit: 300, windowMs: 15 * 60 * 1000, namespace: "auth-network", maxEntries: 10_000 });
+  const authIdentityLimiter = makeLimiter({ limit: 10, windowMs: 15 * 60 * 1000, namespace: "auth-identity", maxEntries: 50_000 });
+  const routeLimiter = makeLimiter({ limit: 30, windowMs: 60 * 1000, namespace: "route-preview", maxEntries: 10_000 });
+  const trustedContactSmsLimiter = makeLimiter({ limit: 3, windowMs: 15 * 60 * 1000, namespace: "trusted-contact-sms", maxEntries: 50_000 });
   // Render terminates the public connection before forwarding requests to this
   // process. In production, use the final validated X-Forwarded-For address
   // added by that trusted proxy; never trust this header in local/untrusted mode.
@@ -124,20 +129,20 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
     }
     return request.socket.remoteAddress ?? "unknown";
   };
-  const checkAuthRateLimit = (request, route, identifier) => {
+  const checkAuthRateLimit = async (request, route, identifier) => {
     const clientAddress = getClientAddress(request);
     const networkKey = `${clientAddress}:${route}`;
-    if (!authNetworkLimiter.consume(networkKey).allowed) throw new AuthError("Too many attempts from this network. Please try again later.", 429);
+    if (!(await authNetworkLimiter.consume(networkKey)).allowed) throw new AuthError("Too many attempts from this network. Please try again later.", 429);
     const normalized = typeof identifier === "string" ? identifier.trim().toLowerCase() : "";
     const identity = normalized || `invalid:${clientAddress}`;
     const identityHash = createHash("sha256").update(identity).digest("hex");
-    if (!authIdentityLimiter.consume(`${route}:${identityHash}`).allowed) {
+    if (!(await authIdentityLimiter.consume(`${route}:${identityHash}`)).allowed) {
       throw new AuthError("Too many attempts for these account details. Please try again later.", 429);
     }
   };
-  const checkRouteRateLimit = (request) => {
+  const checkRouteRateLimit = async (request) => {
     const key = getClientAddress(request);
-    if (!routeLimiter.consume(key).allowed) throw new AuthError("Too many route requests. Please wait a minute and try again.", 429);
+    if (!(await routeLimiter.consume(key)).allowed) throw new AuthError("Too many route requests. Please wait a minute and try again.", 429);
   };
   const getBearerToken = (request) => {
     const header = request.headers.authorization ?? "";
@@ -210,7 +215,7 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
         if (request.method === "POST" && sosMatch) return json(response, 201, await mobilityService.triggerSos(user, sosMatch[1], await readJson(request)));
         const contactVerifyMatch = /^\/v1\/safety\/trusted-contacts\/([0-9a-f-]{36})\/verify$/i.exec(url.pathname);
         if (request.method === "POST" && contactVerifyMatch) {
-          if (!trustedContactSmsLimiter.consume(user.id).allowed) throw new AuthError("Too many verification messages requested. Please try again later.", 429);
+          if (!(await trustedContactSmsLimiter.consume(user.id)).allowed) throw new AuthError("Too many verification messages requested. Please try again later.", 429);
           return json(response, 200, await mobilityService.requestTrustedContactVerification(user,contactVerifyMatch[1]));
         }
         const contactConfirmMatch = /^\/v1\/safety\/trusted-contacts\/([0-9a-f-]{36})\/confirm$/i.exec(url.pathname);
@@ -484,13 +489,13 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
         }
         if (request.method === "POST" && url.pathname === "/v1/auth/register") {
           const body = await readJson(request);
-          checkAuthRateLimit(request, "register", body.email || body.phone);
+          await checkAuthRateLimit(request, "register", body.email || body.phone);
           const account = await authService.register(body);
           return json(response, 201, account);
         }
         if (request.method === "POST" && url.pathname === "/v1/auth/login") {
           const body = await readJson(request);
-          checkAuthRateLimit(request, "login", body.identifier);
+          await checkAuthRateLimit(request, "login", body.identifier);
           const account = await authService.login(body);
           return json(response, 200, account);
         }
@@ -637,7 +642,7 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
       }
 
       if (request.method === "POST" && url.pathname === "/v1/routes/preview") {
-        checkRouteRateLimit(request);
+        await checkRouteRateLimit(request);
         const body = await readJson(request);
         const route = await routesService.computeRoute(body.origin, body.destination);
         const fare = calculateFare({
