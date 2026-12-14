@@ -56,5 +56,3 @@ Resolve any returned trips through an authorised operational review; do not auto
 - Never expose the PostgreSQL connection string or a Supabase secret/service-role key in either mobile app. The apps call the Chaufr API over HTTPS.
 - Keep the Data API inaccessible to client roles unless a reviewed use case and ownership-specific RLS policies are deliberately added. RLS is defense in depth; it does not replace API authorization.
 
-## Migration 0028 deployment check
-See the query above before applying migration 0028 to any existing environment.
