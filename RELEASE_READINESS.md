@@ -193,3 +193,16 @@ Current PR #2 head: `ec02a2533f26ba7bc889b382cdf9b1dfa145b7fc`.
 The pull-request CodeQL run [49375444202](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49375444202) was cancelled while a separate push-triggered CodeQL run was active. Do not treat the complete CodeQL workflow as passed until Java/Kotlin analysis on the push run finishes. The unresolved public Nominatim certificate-pinning review item remains open; a successful scan is not proof of zero findings.
 
 The new APK artifact is an unsigned debug build for physical-device testing only. The manual checklist remains uncompleted until the passenger and driver apps are installed and tested on a physical Android device. PR #2 remains draft, open and unmerged. No Render deployment, database migration, production release or live payment activation was performed.
+
+## CI and deployment safety configuration — 14 December 2026 (SAST)
+
+Current PR #2 head: `fc79199f60d2ce87e8e8dee7fcfed2170da6c1a8`.
+
+- [x] Android build workflow concurrency changed to `cancel-in-progress: false`, so a newer push does not cancel an active APK build and discard its artifact. Workflow permissions are explicitly read-only for repository contents.
+- [x] Render Blueprint changed to `autoDeploy: false`. A Git push alone must not trigger a staging deployment; an owner must initiate deployment from Render.
+- [x] API tests and Docker — [run 49376896043](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376896043), passed.
+- [x] Fare engine/PostgreSQL — [run 49376895897](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376895897), passed.
+- [ ] Android debug APK build — [run 49376895501](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376895501), running at this check. Previous build [run 49376401253](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376401253) passed and uploaded artifact ID `16802471803` (SHA-256 `4ef7aff30420d43304721ae3408d987139a86a16048ebde33d7f088f9409a2f4`, expires 14 March 2027); that artifact was built from the preceding application-code commit and is for debug testing only.
+- [ ] CodeQL — [run 49376895917](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376895917), queued at this check.
+
+No staging deployment, database migration, PR merge, signed release or live payment activation was performed. The Nominatim certificate-pinning review item remains open and requires explicit security acceptance or migration to a controlled geocoding service with managed certificate rotation. Physical device acceptance remains outstanding.
