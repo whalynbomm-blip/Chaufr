@@ -184,7 +184,7 @@ export function createMobilityService(pool, routesService, pushService = null, s
         "ORDER BY scheduled_for LIMIT $1 FOR UPDATE SKIP LOCKED) " +
         "UPDATE scheduled_rides s SET reminder_claimed_at=now(),reminder_attempt_count=reminder_attempt_count+1,updated_at=now() " +
         "FROM due_reminders d WHERE s.id=d.id " +
-        "RETURNING s.id,s.passenger_user_id,s.scheduled_for,s.pickup_label,s.destination_label,s.reminder_claimed_at",
+        "RETURNING s.id,s.passenger_user_id,s.scheduled_for,s.pickup_label,s.destination_label,s.reminder_claimed_at::text AS reminder_claimed_at",
         [limit],
       );
       let remindersSent = 0;
