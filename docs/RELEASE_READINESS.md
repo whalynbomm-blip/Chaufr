@@ -2,6 +2,64 @@
 
 Status: staging work in progress. This checklist is not a production approval.
 
+## Current verification snapshot — 14 December 2026
+
+Pull request #2 head: `e72a448761b2f8220a37a5d6267574948048bf18` (documentation-only release-readiness update). PR remains open, draft and unmerged.
+
+- API tests and Docker: [run 49359441784](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359441784) — completed successfully.
+- Fare engine/PostgreSQL: [run 49359442022](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359442022) — completed successfully.
+- Passenger and driver Android debug APKs: [run 49359442045](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359442045) — completed successfully.
+- CodeQL JavaScript and Java/Kotlin: [run 49359441909](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359441909) — JavaScript analysis and upload passed; Java/Kotlin analysis was still in progress at the latest check, currently beyond the Android build and running SARIF analysis/upload. Do not mark the complete CodeQL workflow passed until the run concludes successfully.
+
+The latest application-code changes are earlier than this documentation-only head. Recurring-ride validation and malformed-weekday regression tests are in the application code head `fc16a5dd8ffa5c6e86f69b3179301e92061579ba`. The Android APK workflow above built the current PR head. Workflow success is not a zero-alert guarantee: the public Nominatim certificate-pinning review item remains intentionally unresolved pending security acceptance or a controlled geocoding service with managed pin rotation.
+
+## Implemented in repository
+
+- Passenger and Driver Android apps, API routes and owner web dashboard.
+- Fare rules, trip lifecycle, rewards, scheduled rides, Safety Shield reports and support endpoints.
+- Recurring-ride date inputs reject impossible calendar dates, invalid ranges, ranges over 180 days, malformed weekdays and invalid pickup times before database writes; regression tests cover invalid inputs.
+- Paystack checkout/verification/webhook integration; payment activation remains disabled by default.
+- Manual owner approval for driver documents; public registration cannot create owner accounts.
+- PostgreSQL migrations through 0032 in source control; migration 0032 adds leased retryable scheduled-reminder delivery.
+- Migration 0031 contains RLS enablement and direct-client-grant revocation for public tables. Automated migration tests do not prove live staging RLS enforcement.
+- CI for API tests, fare tests, Android builds, Docker image and CodeQL.
+
+## Remaining before staging acceptance
+
+- Owner verifies Render and Supabase staging configuration and live API `/health` database connectivity.
+- Confirm the deployed database migration ledger. Migration 0032 is committed but its application to staging is not verified; apply only during an explicitly approved staging deployment.
+- Verify the staging API URL used by Android builds and keep all test data synthetic.
+- Configure Firebase credentials and test passenger/driver push delivery.
+- Configure an SMS provider and test verification/emergency notification delivery.
+- Securely provision the owner account and verify document access boundaries.
+- Implement and test account ownership verification and account recovery; these are not yet implemented in the reviewed authentication service.
+- Test scheduled dispatch, reminders, recurring rides and recovery behavior in staging.
+- Install and physically test both debug APKs on supported Android devices, including location, background GPS, notifications, map rendering, route refresh and network interruption.
+- Verify backup/restore approach; do not assume free-tier automatic backups exist.
+
+## Remaining before production
+
+- Signed passenger and driver release APKs. Owner must generate and store the Android keystore and configure protected GitHub Actions secrets: `CHAUFR_ANDROID_KEYSTORE_BASE64`, `CHAUFR_ANDROID_KEYSTORE_PASSWORD`, `CHAUFR_ANDROID_KEY_ALIAS`, and `CHAUFR_ANDROID_KEY_PASSWORD`.
+- Review and disposition the outstanding public Nominatim certificate-pinning finding. Do not add brittle hard-coded pins without a maintainable certificate-rotation strategy.
+- Shared/distributed rate limiting, trusted-proxy policy, monitoring, alerting and operational abuse testing. Authentication throttling currently uses bounded in-memory counters per API process; verify trusted-proxy handling and replace process-local counters before horizontal scaling.
+- Independent security review, role-boundary/IDOR testing, owner recovery and secure document-storage/retention review.
+- POPIA privacy notice, consent, retention/deletion, data-subject request and incident-response approval.
+- Reliable production hosting, managed backups and restore drill, support operations, and compliant map/geocoding/routing capacity.
+- South African e-hailing/legal and payment-provider readiness review.
+- Paystack sandbox checkout, webhook, refund and payout testing; keep live payments disabled until separately approved.
+- Full end-to-end acceptance, owner approval and launch decision.
+
+## Deployment boundaries
+
+- PR #2 remains draft, open and unmerged.
+- Do not merge, deploy, apply staging migrations, or activate live payments without the owner's explicit approval.
+- SOS is not an emergency dispatch service.
+- Preserve approved Chaufr commercial rules: R30 daily driver activation, 12% standard trip commission, 5% reward-ride commission, and 50% of reward-ride platform commission paid to the driver.
+
+## Historical verification notes
+
+Earlier dated snapshots below are retained as historical evidence. They do not supersede the current verification snapshot above.
+
 ## Fresh verification — 13 December 2026
 
 Latest application/code head: `cf409e324d2eb764df1c8709f2291abdeb42e51d`.
