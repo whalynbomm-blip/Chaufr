@@ -29,6 +29,7 @@ The API applies pending SQL migrations in filename order at startup when `DATABA
 - `0032` — adds leased scheduled-reminder delivery claims and attempt tracking so failed push-provider calls can be retried instead of being marked sent prematurely.
 - `0033` — adds shared PostgreSQL-backed API rate-limit buckets so rate limits are consistent across multiple API instances.
 - `0034` — enables RLS and revokes PUBLIC, `anon` and `authenticated` access to the private rate-limit bucket table.
+- `0035` — revokes PUBLIC, `anon` and `authenticated` access to public-schema sequences and functions, including default privileges for new objects created by the migration owner.
 
 ### Migration 0028 deployment check
 
