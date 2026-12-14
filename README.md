@@ -25,16 +25,20 @@ Both Android apps use **MapLibre** with OpenStreetMap data and OSRM road-route e
 
 The repository includes passenger booking/history/rewards, driver offers/trip lifecycle/earnings, one-off and recurring scheduled rides, trusted contacts, SOS event recording, expiring trip-sharing links, route-deviation/unusual-stop heuristics, report/block workflows, ratings, support tickets and owner document-review workflows. These features still require staging and physical-device acceptance. SOS does not dispatch emergency services; manual document review is not an authoritative identity or licence check.
 
-## Current repository state — 3 December 2026
+## Current repository state — 14 December 2026 (SAST)
 
 - Active working branch: `feature/mobile-backend-account-fare-fixes`.
-- Active integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2). It remains draft and unmerged.
-- Latest checked branch commit: `6408e66b213c5a4ffbab918b63bc299c002abe39`.
-- Latest GitHub Actions checks on that commit: API tests/Docker, fare-engine tests, Android passenger/driver debug builds and CodeQL all completed successfully.
-- Latest passenger/driver debug APK artifact: [GitHub Actions run 47060359736](https://github.com/whalynbomm-blip/Chaufr/actions/runs/47060359736) (artifact `chaufr-android-debug-apks`). Debug APKs are for review, not production-signed releases.
-- The connected Supabase staging database has migrations through 0031 applied, RLS enabled on all 37 public tables, and direct table grants to `anon`, `authenticated` and `PUBLIC` revoked. Migration 0031 is designed to keep direct client table grants revoked for future tables.
-- Render staging was previously verified healthy with Supabase connectivity. Recheck current health before relying on it; push notifications and emergency SMS still require provider configuration.
-- Android release-signing configuration and a manual/tag-triggered signed-release workflow are present. Signed builds require the owner's private keystore and four protected GitHub Actions secrets; never commit or paste signing material into chat.
+- Active integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2). It remains draft, open and unmerged.
+- Latest documentation commit: `7ac064e855b80c922c4652456cc21d8c729ccfa4`. The application build and CI configuration verified immediately before the documentation-only update is `fc79199f60d2ce87e8e8dee7fcfed2170da6c1a8`.
+- [API tests and Docker](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376896043) passed; [fare-engine/PostgreSQL integration tests](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376895897) passed.
+- [Passenger and driver Android debug APK build](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376895501) passed and uploaded artifact `chaufr-android-debug-apks`, ID `16801473400`, SHA-256 `b5d95c36d1535c19aeb883df88c9de2e61ce9b07078db31a0baf7c2d19a348ab`. This artifact is a debug build from commit `fc79199`, not a signed production release. It expires 14 March 2027.
+- CodeQL run [49376895917](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49376895917) was queued at the last check. Do not treat security analysis as passed until all language jobs finish and SARIF is uploaded.
+- The public Nominatim Android certificate-pinning finding remains intentionally open. The client restricts the request to the exact HTTPS host, disables redirects, uses Android CA-chain and hostname validation, bounds timeouts and validates responses. Static pins are not being added to a community-operated endpoint without managed certificate rotation; use a controlled geocoding endpoint or obtain explicit security-risk acceptance before release.
+- Android CI now keeps active builds running instead of cancelling them on newer commits. The workflow uses read-only repository-content permissions.
+- The Render Blueprint now has `autoDeploy: false`; a Git push alone should not trigger a staging deployment. No deployment or migration was performed by these changes.
+- Staging database state and current Render health have not been re-verified in this GitHub-only work session. Push notifications and emergency SMS still require private provider configuration.
+- Physical-device acceptance, account recovery/ownership verification, signed Android release setup, backup/restore evidence, privacy/legal review and final end-to-end testing remain outstanding.
+
 
 ## Payment policy
 
