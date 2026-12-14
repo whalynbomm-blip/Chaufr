@@ -51,7 +51,7 @@ The `/health` handler runs `SELECT 1` when the database is configured, so it che
 
 ## Current status / safety gates
 
-- Supabase staging schema migrations 0001–0031 have been applied to the connected staging database; RLS is enabled on public tables and direct table privileges are revoked from Supabase client roles.
+- Historical staging notes recorded migrations 0001–0031 as applied, but that ledger has not been rechecked in this audit. Migrations 0032–0034, including shared rate limits and the rate-limit table RLS/privilege hardening, are not confirmed applied. Verify the live migration ledger and role grants before relying on these controls.
 - Render service deployment, current `/health` status and real device-to-API ride flow are not verified in the current GitHub-only work. Confirm the actual Render hostname and database-connected health response before device acceptance.
 - Paystack remains disabled. No live charges or payouts are approved.
 - Before production, perform owner provisioning, account verification/recovery, security review, backup/restore rehearsal, POPIA review, monitoring, and full passenger/driver acceptance testing.
