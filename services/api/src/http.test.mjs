@@ -255,5 +255,5 @@ test("Paystack webhook rate limit rejects floods before webhook processing", asy
     assert.equal(limited.status, 429);
     assert.match((await limited.json()).error, /webhook rate limit/i);
     assert.equal(processed, 300, "limited webhook must not reach signature verification or processing");
-  }, { paystackService });
+  }, { paystackServiceOverride: paystackService });
 });
