@@ -206,26 +206,23 @@ test("route preview rate limit rejects requests after the configured burst", asy
 
 
 test("geocoding proxy validates input and returns normalized search results", async () => {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options) => {
+  const geocodingFetch = async (url, options) => {
     assert.equal(new URL(url).hostname, "nominatim.openstreetmap.org");
     assert.equal(options.redirect, "error");
     return new Response(JSON.stringify([{ display_name: "Cape Town", lat: "-33.9", lon: "18.4" }]), {
       status: 200, headers: { "content-type": "application/json" },
     });
   };
-  try {
-    await withServer(async (base) => {
-      const response = await fetch(base + "/v1/geocoding/search", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: "Cape Town" }),
-      });
-      assert.equal(response.status, 200);
-      const body = await response.json();
-      assert.equal(body.results[0].label, "Cape Town");
-      assert.equal(body.results[0].latitude, -33.9);
+  await withServer(async (base) => {
+    const response = await fetch(base + "/v1/geocoding/search", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "Cape Town" }),
     });
-  } finally { globalThis.fetch = originalFetch; }
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.results[0].label, "Cape Town");
+    assert.equal(body.results[0].latitude, -33.9);
+  }, { geocodingFetch });
 });
 
 test("geocoding proxy rejects invalid coordinates and oversized search terms", async () => {
