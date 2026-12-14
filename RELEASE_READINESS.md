@@ -171,3 +171,10 @@ Matching Android debug artifact: `chaufr-android-debug-apks`, ID `16801635867`, 
 The current PR review still contains one unresolved, non-outdated CodeQL Android missing-certificate-pinning thread for public Nominatim address lookup in `OpenStreetMapRoutePicker.kt:257` (alert #8). The client retains HTTPS, exact host/port restrictions, redirect rejection, bounded timeouts and standard Android CA/hostname validation. Static pins are intentionally not added to the community-operated public endpoint without a managed certificate-rotation plan. Keep this as an explicit security acceptance item; successful CodeQL completion does not mean zero alerts.
 
 PR #2 remains open, draft and unmerged. No deployment, staging migration, production release or payment activation was performed. Migration 0032 remains unverified as applied to staging. Outstanding owner acceptance includes physical-device testing, staging health and migration-ledger verification, Firebase/Twilio configuration and delivery tests, protected signing secrets, account recovery and email/phone verification, backup/restore, independent security review, POPIA/legal and South African e-hailing readiness.
+
+
+## Physical-device acceptance checklist — 14 December 2026
+
+Added [ANDROID_DEVICE_TEST_CHECKLIST.md](ANDROID_DEVICE_TEST_CHECKLIST.md) for the passenger and driver debug APKs on a physical Android device. It covers artifact integrity, installation, passenger booking, driver eligibility/offers, trip lifecycle, GPS/maps, earnings/rewards/history, failure/security checks and remaining release gates. The checklist is a test plan only: no physical-device test is marked passed until a tester performs it and records evidence.
+
+Checklist commit: `03dd00215a3d5661babdea8c821ba8f750407028`. No deployment, migration, PR merge or live payment activation was performed.
