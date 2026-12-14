@@ -370,8 +370,8 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
       if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new AuthError("Trip has no payable driver earnings", 409);
       const reference = "chaufd_" + randomBytes(16).toString("hex");
       await pool.query(
-        "INSERT INTO driver_payouts(driver_user_id,source_type,source_id,amount_minor,provider_reference,initiated_by) " +
-        "VALUES($1,'driver_earnings',$2,$3,$4,$5)",
+        "INSERT INTO driver_payouts(driver_user_id,source_type,source_id,amount_minor,provider_reference,initiated_by,status) " +
+        "VALUES($1,'driver_earnings',$2,$3,$4,$5,'processing')",
         [row.driver_user_id,tripId,amountMinor,reference,owner.id],
       );
       try {
@@ -406,7 +406,7 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
         const item = request.rows[0];
         const amountMinor = minor(item.amount);
         const reference = "chaufp_" + randomBytes(16).toString("hex");
-        await client.query("INSERT INTO driver_payouts(driver_user_id,source_type,source_id,amount_minor,provider_reference,initiated_by) VALUES($1,'reward_commission',$2,$3,$4,$5)",
+        await client.query("INSERT INTO driver_payouts(driver_user_id,source_type,source_id,amount_minor,provider_reference,initiated_by,status) VALUES($1,'reward_commission',$2,$3,$4,$5,'processing')",
           [item.driver_user_id, requestId, amountMinor, reference, owner.id]);
         await client.query("UPDATE reward_driver_commission_requests SET status='processing',updated_at=now() WHERE id=$1", [requestId]);
         await client.query("COMMIT");
