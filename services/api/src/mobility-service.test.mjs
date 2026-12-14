@@ -357,3 +357,24 @@ test("recurring ride rejects impossible calendar dates before writing to the dat
   await assert.rejects(service.createRecurringRide(passenger, input), /valid recurring ride date range/i);
   assert.equal(databaseWrites, 0);
 });
+
+test("recurring ride rejects invalid date ranges and scheduling inputs before database writes", async () => {
+  let databaseWrites = 0;
+  const pool = { async query() { databaseWrites += 1; return { rowCount: 1, rows: [] }; } };
+  const routes = { verifyRouteQuote() { return { route: { distanceKm: 5, durationMinutes: 15, encodedPolyline: "route", trafficAware: false }, fare: { passengerTotal: 100, pricingMode: "fixed", fareRuleVersion: "test", currency: "ZAR", breakdown: { driverEarnings: 88, platformCommission: 12 } } }; } };
+  const service = createMobilityService(pool, routes);
+  const passenger = { id: passengerId, role: "passenger" };
+  const base = { origin: { latitude: -33.93, longitude: 18.51 }, destination: { latitude: -33.92, longitude: 18.42 }, routeQuoteToken: "valid-quote", pickupLabel: "Pinelands", destinationLabel: "Cape Town CBD", vehicleCategory: "standard", weekdays: [1, 3, 5], localTime: "08:30", startsOn: "2027-01-01", endsOn: "2027-01-31" };
+  const invalidInputs = [
+    { ...base, startsOn: "2027-02-01", endsOn: "2027-01-31" },
+    { ...base, endsOn: "2027-07-10" },
+    { ...base, weekdays: [0] },
+    { ...base, weekdays: [8] },
+    { ...base, localTime: "24:00" },
+    { ...base, localTime: "08:60" },
+  ];
+  for (const input of invalidInputs) {
+    await assert.rejects(service.createRecurringRide(passenger, input));
+  }
+  assert.equal(databaseWrites, 0);
+});
