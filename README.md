@@ -29,7 +29,7 @@ The repository includes passenger booking/history/rewards, driver offers/trip li
 
 - Active working branch: `feature/mobile-backend-account-fare-fixes`.
 - Active integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2). It remains draft, open and unmerged.
-- Latest repository head at this documentation review: `97a3c7b7be3bd203a0e4fb13cefb8c8b4e6e4d00`.
+- Latest audited code head: `666da0ade574f207c51aa16de754f34c36397db8`. Subsequent commits through `8e6745ba79238cff1178c5718bbca491db6c2fcd` update documentation only.
   - [API tests and Docker](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49381783226) — passed.
   - [Fare-engine/PostgreSQL tests](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49381782983) — PostgreSQL integration tests passed; image build was still finishing at last check.
   - [Passenger and driver Android debug APK build](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49381783008) — running at last check.
