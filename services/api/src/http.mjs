@@ -116,6 +116,9 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
   const authNetworkLimiter = makeLimiter({ limit: 300, windowMs: 15 * 60 * 1000, namespace: "auth-network", maxEntries: 10_000 });
   const authIdentityLimiter = makeLimiter({ limit: 10, windowMs: 15 * 60 * 1000, namespace: "auth-identity", maxEntries: 50_000 });
   const routeLimiter = makeLimiter({ limit: 30, windowMs: 60 * 1000, namespace: "route-preview", maxEntries: 10_000 });
+  // Nominatim's public policy is one request per second per application.
+  // A single shared bucket prevents concurrent API instances from exceeding it.
+  const geocodingLimiter = makeLimiter({ limit: 1, windowMs: 1000, namespace: "public-nominatim", maxEntries: 10 });
   const trustedContactSmsLimiter = makeLimiter({ limit: 3, windowMs: 15 * 60 * 1000, namespace: "trusted-contact-sms", maxEntries: 50_000 });
   // Render terminates the public connection before forwarding requests to this
   // process. In production, use the final validated X-Forwarded-For address
@@ -639,6 +642,84 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
         if (!user) return json(response, 401, { error: "Session is invalid or expired", requestId });
         if (user.role !== "passenger") return json(response, 403, { error: "Passenger account required", requestId });
         return json(response, 201, await tripService.requestTrip(user, await readJson(request)));
+      }
+
+      if (request.method === "POST" && ["/v1/geocoding/search", "/v1/geocoding/reverse"].includes(url.pathname)) {
+        if (!(await geocodingLimiter.consume("application")).allowed) {
+          throw new AuthError("Address lookup is busy. Please wait a moment and try again.", 429);
+        }
+        const body = await readJson(request, 1024);
+        const upstreamUrl = new URL(
+          url.pathname.endsWith("/search") ? "/search" : "/reverse",
+          "https://nominatim.openstreetmap.org"
+        );
+        upstreamUrl.searchParams.set("format", "jsonv2");
+        if (url.pathname.endsWith("/search")) {
+          const query = typeof body.query === "string" ? body.query.trim() : "";
+          if (!query || query.length > 200) throw new AuthError("Enter an address of up to 200 characters.", 400);
+          upstreamUrl.searchParams.set("q", query);
+          upstreamUrl.searchParams.set("limit", "5");
+          upstreamUrl.searchParams.set("countrycodes", "za");
+        } else {
+          const latitude = body.latitude;
+          const longitude = body.longitude;
+          if (typeof latitude !== "number" || !Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+              typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+            throw new AuthError("Map coordinates are invalid.", 400);
+          }
+          upstreamUrl.searchParams.set("lat", String(latitude));
+          upstreamUrl.searchParams.set("lon", String(longitude));
+        }
+        let upstream;
+        try {
+          upstream = await fetch(upstreamUrl, {
+            headers: { "User-Agent": "Chaufr/1.0 (https://github.com/whalynbomm-blip/Chaufr)", "Accept": "application/json" },
+            redirect: "error",
+            signal: AbortSignal.timeout(8000),
+          });
+        } catch {
+          throw new AuthError("Address lookup is temporarily unavailable. Please try again.", 502);
+        }
+        if (!upstream.ok) throw new AuthError("Address lookup is temporarily unavailable. Please try again.", 502);
+        const reader = upstream.body?.getReader();
+        if (!reader) throw new AuthError("Address lookup returned an invalid response.", 502);
+        const chunks = [];
+        let total = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            total += value.byteLength;
+            if (total > 1_048_576) {
+              await reader.cancel();
+              throw new AuthError("Address lookup response was too large.", 502);
+            }
+            chunks.push(Buffer.from(value));
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        let payload;
+        try { payload = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+        catch { throw new AuthError("Address lookup returned invalid data.", 502); }
+        if (url.pathname.endsWith("/search")) {
+          const results = Array.isArray(payload) ? payload.slice(0, 5).flatMap((item) => {
+            const latitude = Number(item?.lat);
+            const longitude = Number(item?.lon);
+            if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+                !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return [];
+            return [{ label: String(item.display_name ?? "Selected map location").slice(0, 300), latitude, longitude }];
+          }) : [];
+          return json(response, 200, { results, requestId });
+        }
+        const latitude = Number(payload?.lat);
+        const longitude = Number(payload?.lon);
+        const label = typeof payload?.display_name === "string" ? payload.display_name.slice(0, 300) : "Selected map location";
+        if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+            !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+          throw new AuthError("Address lookup returned invalid coordinates.", 502);
+        }
+        return json(response, 200, { label, latitude, longitude, requestId });
       }
 
       if (request.method === "POST" && url.pathname === "/v1/routes/preview") {
