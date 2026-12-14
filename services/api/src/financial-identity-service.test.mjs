@@ -236,7 +236,7 @@ test("verified Paystack success recovers an intent previously marked failed", as
   };
   const pool = {
     async query(sql) {
-      assert.match(sql, /FROM payment_intents WHERE id=\\$1/);
+      assert.ok(String(sql).includes("FROM payment_intents WHERE id=$1"));
       return { rowCount: 1, rows: [{
         id: intentId, amount_minor: 3000, user_id: userId, purpose: "driver_activation",
         trip_id: null, activation_id: activationId, status: "failed", provider_reference: "chf_late_success",
