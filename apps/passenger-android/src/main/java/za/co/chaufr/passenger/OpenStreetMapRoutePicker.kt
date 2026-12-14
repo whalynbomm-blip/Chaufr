@@ -46,7 +46,9 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.annotations.PolylineOptions
 import java.net.URLEncoder
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.nio.charset.StandardCharsets
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
@@ -264,12 +266,31 @@ private fun openNominatimConnection(urlValue: String): HttpsURLConnection {
     return connection
 }
 
+private const val MAX_NOMINATIM_RESPONSE_BYTES = 1_048_576
+
 private fun readSuccessfulResponse(connection: HttpsURLConnection): String {
     val status = connection.responseCode
     if (status !in 200..299) {
         throw IOException("Address lookup failed with HTTP $status")
     }
-    return connection.inputStream.bufferedReader().use { it.readText() }
+
+    // Never trust a public geocoding response to have a small body just because
+    // the request asks for a limited number of results.
+    val output = ByteArrayOutputStream()
+    connection.inputStream.use { input ->
+        val buffer = ByteArray(8_192)
+        var totalBytes = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count > MAX_NOMINATIM_RESPONSE_BYTES - totalBytes) {
+                throw IOException("Address lookup response exceeded the size limit")
+            }
+            output.write(buffer, 0, count)
+            totalBytes += count
+        }
+    }
+    return String(output.toByteArray(), StandardCharsets.UTF_8)
 }
 
 private suspend fun searchPlaces(query: String): List<OSMPlace> = withContext(Dispatchers.IO) {
