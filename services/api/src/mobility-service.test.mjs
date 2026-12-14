@@ -370,6 +370,7 @@ test("recurring ride rejects invalid date ranges and scheduling inputs before da
     { ...base, endsOn: "2027-07-10" },
     { ...base, weekdays: [0] },
     { ...base, weekdays: [8] },
+    { ...base, weekdays: { monday: true } },
     { ...base, localTime: "24:00" },
     { ...base, localTime: "08:60" },
   ];
