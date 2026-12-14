@@ -659,7 +659,7 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
       }
 
       if (request.method === "POST" && url.pathname === "/v1/fare-quotes") {
-        checkRouteRateLimit(request);
+        await checkRouteRateLimit(request);
         const body = await readJson(request);
         const quote = calculateFare({
           distanceKm: body.distanceKm,
