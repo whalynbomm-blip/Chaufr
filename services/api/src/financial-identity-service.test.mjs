@@ -246,33 +246,41 @@ test("ambiguous Paystack refund submission is claimed once and cannot be retried
 
 
 test("late Paystack payout and refund webhooks cannot regress terminal states", async () => {
-  const secretKey="test_secret";
-  const calls=[];
-  const pool={async query(sql,params=[]) {
-    const query=String(sql);
-    calls.push({query,params});
-    if(query.includes("UPDATE driver_payouts SET status=")) {
-      assert.match(query,/status='processing'/);
-      assert.match(query,/status='paid' AND \$1='reversed'/);
-      return {rowCount:0,rows:[]}; // Existing payout is already paid; late failure is ignored.
-    }
-    if(query.includes("UPDATE payment_refunds SET status=")) {
-      assert.match(query,/status='processing'/);
-      return {rowCount:0,rows:[]}; // Existing refund is already processed; late processing is ignored.
-    }
-    return {rowCount:0,rows:[]};
-  }};
-  const service=createPaystackService(pool,{enabled:true,secretKey});
-  const send=async(event,data) => {
-    const raw=Buffer.from(JSON.stringify({event,data}));
-    const signature=createHmac("sha512",secretKey).update(raw).digest("hex");
-    return service.handleWebhook(raw,signature);
+  const secretKey = "test_secret";
+  const calls = [];
+  const pool = {
+    async query(sql, params = []) { calls.push({ query: String(sql), params }); return { rowCount: 0, rows: [] }; },
+    async connect() {
+      return {
+        async query(sql, params = []) {
+          const query = String(sql); calls.push({ query, params });
+          if (query.includes("INSERT INTO payment_provider_events")) return { rowCount: 1, rows: [{ id: "event" }] };
+          if (query.includes("UPDATE driver_payouts SET status=")) {
+            assert.ok(query.includes("status='processing'"));
+            assert.ok(query.includes("status='paid' AND $1='reversed'"));
+            return { rowCount: 0, rows: [] };
+          }
+          if (query.includes("UPDATE payment_refunds SET status=")) {
+            assert.ok(query.includes("status='processing'"));
+            return { rowCount: 0, rows: [] };
+          }
+          return { rowCount: 0, rows: [] };
+        },
+        release() {},
+      };
+    },
   };
-  await send("transfer.failed",{id:101,reference:"payout-already-paid",transfer_code:"TRF_1"});
-  await send("refund.pending",{id:202,reference:"refund-already-processed"});
-  assert.equal(calls.some(call=>call.query.includes("INSERT INTO financial_ledger")),false);
-  assert.equal(calls.some(call=>call.query.includes("UPDATE payment_intents SET status='refunded'")),false);
-  assert.equal(calls.some(call=>call.query.includes("UPDATE trips SET payment_status='refunded'")),false);
+  const service = createPaystackService(pool, { enabled: true, secretKey });
+  const send = async (event, data) => {
+    const raw = Buffer.from(JSON.stringify({ event, data }));
+    const signature = createHmac("sha512", secretKey).update(raw).digest("hex");
+    return service.handleWebhook(raw, signature);
+  };
+  await send("transfer.failed", { id: 101, reference: "payout-already-paid", transfer_code: "TRF_1" });
+  await send("refund.pending", { id: 202, reference: "refund-already-processed" });
+  assert.equal(calls.some(call => call.query.includes("INSERT INTO financial_ledger")), false);
+  assert.equal(calls.some(call => call.query.includes("UPDATE payment_intents SET status='refunded'")), false);
+  assert.equal(calls.some(call => call.query.includes("UPDATE trips SET payment_status='refunded'")), false);
 });
 
 test("vehicle compliance uploads reject malformed calendar expiry dates before database access", async () => {
