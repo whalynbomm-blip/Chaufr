@@ -3,6 +3,35 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { createPaystackService, createDriverVerificationService } from "./financial-identity-service.mjs";
 
+test("concurrent refund requests are serialized by locking the trip row", async () => {
+  const calls = [];
+  const client = {
+    async query(sql, params = []) {
+      const query = String(sql);
+      calls.push({ query, params });
+      if (query.includes("SELECT p.id AS intent_id")) {
+        assert.match(query, /FOR UPDATE OF t/);
+        return { rowCount: 1, rows: [{ intent_id: "intent-1", amount_minor: 12500 }] };
+      }
+      if (query.includes("SELECT id,status FROM payment_refunds")) {
+        return { rowCount: 1, rows: [{ id: "refund-existing", status: "processing" }] };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+    release() { calls.push({ query: "RELEASE" }); },
+  };
+  const pool = { connect: async () => client };
+  const service = createPaystackService(pool, { secretKey: "test_secret", enabled: true });
+  const result = await service.createRefundRequest(
+    { id: "passenger-1", role: "passenger" },
+    "11111111-1111-4111-8111-111111111111",
+  );
+  assert.deepEqual(result, { refundRequested: true, refundId: "refund-existing", status: "processing" });
+  assert.equal(calls.some((call) => call.query.startsWith("INSERT INTO payment_refunds")), false);
+  assert.ok(calls.some((call) => call.query === "COMMIT"));
+  assert.ok(calls.some((call) => call.query === "RELEASE"));
+});
+
 test("signed Paystack webhooks remain available for reconciliation while new payments are disabled", async () => {
   let queried = false;
   const secretKey = "configured_but_not_activated";
