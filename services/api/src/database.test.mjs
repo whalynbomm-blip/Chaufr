@@ -63,6 +63,12 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
     );
     assert.equal(rateLimitAcl.rows[0].public_has_access, false);
 
+    const rateLimitRls = await pool.query(
+      "SELECT relrowsecurity AS rls_enabled FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname='api_rate_limit_buckets'",
+      [schema],
+    );
+    assert.equal(rateLimitRls.rows[0]?.rls_enabled, true, "rate-limit buckets must have RLS enabled");
+
     const clientRoleAcl = await pool.query(
       `SELECT r.rolname, EXISTS (
          SELECT 1
