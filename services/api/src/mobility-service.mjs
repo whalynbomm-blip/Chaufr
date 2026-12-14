@@ -118,7 +118,7 @@ export function createMobilityService(pool, routesService, pushService = null, s
       const start = String(input.startsOn ?? "");
       const end = String(input.endsOn ?? "");
       const isCalendarDate = (value) => {
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
         const parsed = new Date(value + "T00:00:00.000Z");
         return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
       };
