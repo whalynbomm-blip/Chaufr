@@ -4,13 +4,16 @@
 
 This section is authoritative for the current feature branch. Older dated snapshots below are retained as history and may describe earlier code.
 
-- Current branch: `feature/mobile-backend-account-fare-fixes`; current audited code head: `666da0ade574f207c51aa16de754f34c36397db8`. Documentation-only follow-up commits do not change that code.
-- API tests/Docker and fare-engine/PostgreSQL checks passed on code head `666da0a`.
-- Android build and CodeQL must be judged from the latest non-cancelled workflow runs for the current branch; pending/cancelled runs are not passes.
-- Migrations `0033` and `0034` are committed and documented. Their application to live staging and the resulting RLS/role grants have not been verified.
-- Android address search/reverse geocoding now uses the Chaufr API proxy rather than calling public Nominatim directly. The obsolete Android certificate-pinning review thread is resolved/outdated. The API's public Nominatim upstream still has no static certificate pin; decide on a managed provider or documented risk acceptance before production.
-- PR #2 remains draft, open and unmerged. No staging deployment, live database migration, payment activation or production release was performed during this audit.
-- Remaining release gates include live staging health/migration/RLS checks, physical-device acceptance, account recovery and email/phone ownership verification, Firebase/Twilio delivery, signed APK setup, backup/restore evidence, privacy/legal review and full end-to-end testing.
+- Current branch: `feature/mobile-backend-account-fare-fixes`; latest reviewed commit: `2417305bb6ccca4bae745d5a76067551e96d952d`.
+- PR #2 remains open, draft and unmerged.
+- API unit tests and Docker image build passed on the latest commit: [run 49394167262](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49394167262).
+- Fare-engine/PostgreSQL tests passed on the latest commit: [run 49394167289](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49394167289).
+- Android build and CodeQL workflows have not yet produced confirmed completed results for this exact commit; pending or missing checks are not passes.
+- Payment checkout creation is serialized with a PostgreSQL advisory lock. Existing pending intents are reused only while their checkout is unexpired. An expired or ambiguous pending intent blocks another checkout until reconciliation, reducing duplicate-charge risk. Regression tests cover concurrent requests, ambiguous provider initialization and expired pending intents.
+- Migrations `0033` and `0034` are committed and documented. Their application to live staging and resulting RLS/role grants have not been verified.
+- Android address search/reverse geocoding uses the Chaufr API proxy rather than calling public Nominatim directly. The API's public Nominatim upstream still has no static certificate pin; decide on a managed provider or documented risk acceptance before production.
+- No staging deployment, live database migration, payment activation, PR merge or production release was performed during this audit.
+- Remaining release gates include live staging health/migration/RLS checks, payment reconciliation operations, physical-device acceptance, account recovery and email/phone ownership verification, Firebase/Twilio delivery, signed APK setup, backup/restore evidence, privacy/legal review and full end-to-end testing.
 
 
 Status: staging work in progress. This checklist is not a production approval.
