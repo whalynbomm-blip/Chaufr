@@ -1,6 +1,6 @@
 # Chaufr core completion checklist
 
-Status updated 12 December 2026 on `feature/mobile-backend-account-fare-fixes` at head `f37376cc4650c888bd9bd908036d537ef8bd3258`. The current head passed API/Docker, fare-engine, Android debug build and CodeQL workflows on 11 December 2026. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
+Status updated 14 December 2026 on `feature/mobile-backend-account-fare-fixes`, commit `f39af6c9638d8d7dd1ba065da821c97e5ed39a77`. The latest recorded CI run for this commit passed API/Docker, fare-engine/PostgreSQL, both Android debug APK builds and CodeQL JavaScript plus Java/Kotlin analysis. Code marked complete means implemented in the repository; it does not mean physical-device or production acceptance has passed.
 
 Payment gateway activation is deliberately reserved for the final stage. Android builds default to `chaufrPaymentsEnabled=false`; server payments remain disabled unless separately and explicitly configured.
 
@@ -61,13 +61,13 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [x] Passenger history includes persisted payment status.
 - [x] Scheduled reminder persistence and dispatch.
 - [x] Bounded process-local rate-limit storage and initial authentication/security review.
-- [x] Migrations through 0031 applied to connected Supabase staging (historical verification).
+- [x] Migration 0031 contains RLS enablement and direct-client-grant revocation for the 37 public tables.
 - [ ] Migration 0032 (`scheduled_reminder_delivery_retry`) is committed but staging application has not been verified; apply only after owner approval and confirm the migration ledger.
-- [x] RLS enabled on all 37 public tables; direct table grants to `anon`, `authenticated` and `PUBLIC` revoked.
+- [ ] Re-verify live staging RLS policy behavior and migration ledger; repository migration tests do not prove live database enforcement.
 - [ ] Finish account recovery and phone/email ownership verification.
 - [ ] Add shared/distributed rate limiting, production monitoring and stronger operational abuse controls.
 - [ ] Verify migration ledger consistency, backup/restore strategy and a restore drill.
-- [ ] Confirm the Render staging service exists, deploys from the configured branch and reports `/health` with database connected. This has not been verified in the current GitHub-only work.
+- [ ] Confirm the Render staging service deploys from the configured branch and reports `/health` with database connected. Current Render health has not been verified in this GitHub-only work.
 
 ## 8. Notifications
 - [x] FCM device registration and trip-notification plumbing.
@@ -75,12 +75,12 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 - [ ] Configure Firebase service account and test push delivery on passenger/driver devices.
 - [ ] Configure optional Twilio credentials and test emergency SMS delivery to non-Chaufr contacts.
 
-## 9. Automated verification
-- [x] API unit tests and Docker image — current head passed: [48854510849](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510849).
-- [x] Fare-engine tests — current head passed: [48854510839](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510839).
-- [x] Passenger and driver Android debug builds — current head passed and uploaded artifact [16560017081](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510874) (artifact expires 11 March 2027; SHA-256 `745dc2cf19a2f8be6bc96a1c68e40f65d3038ef39aa6f8282f95c9d120893070`). These are debug/test APKs, not signed production releases.
-- [x] CodeQL Java/Kotlin and JavaScript — current head passed: [48854510816](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510816). Workflow success does not mean there are zero security alerts.
-- [ ] Two Android missing-certificate-pinning recommendations remain on public Nominatim calls; standard HTTPS CA/hostname validation is used, with no trust-all TLS. Hardcoded pins are intentionally avoided for the public endpoint because certificate rotation could break address lookup. Keep this as a documented release review item; successful workflow completion is not a claim of zero alerts.
+## 9. Automated verification — latest recorded run for commit f39af6c
+- [x] API tests and Docker image: [49379275375](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275375) passed.
+- [x] Fare-engine/PostgreSQL tests: [49379275465](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275465) passed.
+- [x] Passenger and driver Android debug APK builds and artifact upload: [49379275456](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275456) passed. These are debug/test APKs, not signed production releases.
+- [x] CodeQL JavaScript and Java/Kotlin analyses and GitHub Security uploads: [49379275391](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49379275391) passed.
+- [ ] One current Android missing-certificate-pinning review finding remains unresolved on the public Nominatim address-search call. The request is restricted to the exact HTTPS host/default port, redirects are disabled, Android CA-chain and hostname validation remain enabled, timeouts and response size are bounded, and responses are validated. Static pins are intentionally not added to a community-operated endpoint without managed certificate rotation. Before release, use a controlled geocoding endpoint with managed pin rotation or obtain explicit security-risk acceptance. CI success does not mean zero security alerts.
 - [ ] Complete end-to-end passenger-to-driver staging tests, concurrency/failure-path tests and physical Android acceptance.
 
 ## 10. Release preparation
