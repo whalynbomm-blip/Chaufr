@@ -14,6 +14,17 @@ All four pull-request workflows completed successfully on this exact head:
 
 The migration test now checks that the migration sequence through 0032 can be applied twice and that expected schema objects and migration-ledger entries exist in its test schema. It is a migration/idempotence smoke test, not proof that production or staging RLS policies are correctly enforced. Migration 0032 is still not verified as applied to the live staging database. The public Nominatim certificate-pinning review item remains unresolved; successful CodeQL workflows do not mean zero alerts.
 
+## Fresh verification — 14 December 2026
+
+Latest application/code head: `fc16a5dd8ffa5c6e86f69b3179301e92061579ba`.
+
+- API unit tests and Docker build passed on this exact head: [run 49359073680](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359073680) — both jobs passed. This includes recurring-ride validation for impossible calendar dates, invalid date ranges, more-than-180-day ranges, malformed weekdays, and invalid pickup times.
+- Fare engine/PostgreSQL integration passed on the preceding test head `055feff06892a5b86e691e0d3154ced420ef7ed7`: [run 49358860643](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49358860643).
+- Passenger and driver Android debug build passed on the preceding test head: [run 49358860574](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49358860574).
+- CodeQL on the latest head: JavaScript analysis passed; Java/Kotlin analysis was still running at the time of this update: [run 49359073670](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359073670).
+
+These checks are branch CI, not staging or production acceptance. The public Nominatim certificate-pinning review item remains unresolved; successful CodeQL workflow completion does not mean zero alerts. Staging RLS enforcement and migration 0032 application are not verified.
+
 ## Verified on the current application code
 
 - Passenger and driver Android debug APKs built successfully on commit `f37376cc4650c888bd9bd908036d537ef8bd3258`: [GitHub Actions run 48854510874](https://github.com/whalynbomm-blip/Chaufr/actions/runs/48854510874). Artifact: `chaufr-android-debug-apks`, ID `16560017081`, expires 11 March 2027. SHA-256: `745dc2cf19a2f8be6bc96a1c68e40f65d3038ef39aa6f8282f95c9d120893070`.
