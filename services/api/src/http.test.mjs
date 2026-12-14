@@ -69,6 +69,27 @@ test("fare quote rejects invalid route measurements", async () => {
   });
 });
 
+test("fare quote endpoint rate limits unauthenticated requests", async () => {
+  await withServer(async (base) => {
+    const payload = { distanceKm: 2, durationMinutes: 5, vehicleCategory: "standard" };
+    for (let i = 0; i < 30; i += 1) {
+      const response = await fetch(base + "/v1/fare-quotes", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      assert.equal(response.status, 200, `request ${i + 1} should be allowed`);
+    }
+    const limited = await fetch(base + "/v1/fare-quotes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(limited.status, 429);
+    assert.match((await limited.json()).error, /too many route requests/i);
+  });
+});
+
 test("unknown routes return 404", async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/not-a-route`);
