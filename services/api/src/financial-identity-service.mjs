@@ -190,7 +190,9 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
             return { received: true, event: event.event, duplicate: true };
           }
           const locked = await client.query("SELECT * FROM payment_intents WHERE id=$1 FOR UPDATE", [intentId]);
-          // Paystack verification is authoritative: a delayed success event may arrive after charge.failed.\n          // Recover failed intents only after the verified transaction matches the stored intent.\n          if (["pending", "failed"].includes(locked.rows[0].status)) {
+          // Paystack verification is authoritative: a delayed success event may arrive after charge.failed.
+          // Recover failed intents only after the verified transaction matches the stored intent.
+          if (["pending", "failed"].includes(locked.rows[0].status)) {
             await client.query("UPDATE payment_intents SET status='paid',provider='paystack',provider_reference=$2,paid_at=now(),updated_at=now() WHERE id=$1", [intentId, verified.reference]);
             if (locked.rows[0].purpose === "passenger_trip") {
               const paidTrip = await client.query(
