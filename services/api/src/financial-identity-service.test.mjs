@@ -4,6 +4,47 @@ import { createHmac } from "node:crypto";
 import { createPaystackService, createDriverVerificationService } from "./financial-identity-service.mjs";
 
 
+test("ambiguous Paystack initialization cannot create a second pending checkout", async () => {
+  let intent = null;
+  let providerCalls = 0;
+  let inserts = 0;
+  const pool = {
+    async connect() {
+      return {
+        async query(sql, params = []) {
+          const query = String(sql);
+          if (query.includes("pg_advisory_lock") || query.includes("pg_advisory_unlock")) return { rows: [], rowCount: 1 };
+          if (query.includes("SELECT id, quoted_total")) return { rows: [{ id: "trip-1", quoted_total: "50.00", passenger_payable: "50.00", status: "requested", payment_status: "unpaid" }], rowCount: 1 };
+          if (query.includes("SELECT email FROM users")) return { rows: [{ email: "passenger@example.test" }], rowCount: 1 };
+          if (query.includes("SELECT id,provider_reference,checkout_url")) return intent ? { rows: [{ ...intent }], rowCount: 1 } : { rows: [], rowCount: 0 };
+          if (query.includes("INSERT INTO payment_intents")) {
+            inserts += 1;
+            intent = { id: "intent-1", provider_reference: params[5], checkout_url: null, checkout_access_code: null };
+            return { rows: [{ id: intent.id }], rowCount: 1 };
+          }
+          return { rows: [], rowCount: 1 };
+        },
+        release() {},
+      };
+    },
+  };
+  const service = createPaystackService(pool, {
+    enabled: true,
+    secretKey: "test_secret",
+    fetchImpl: async () => { providerCalls += 1; throw new Error("Provider response timed out"); },
+  });
+  const passenger = { id: "passenger-1", role: "passenger" };
+  const checkout = { purpose: "passenger_trip", tripId: "11111111-1111-4111-8111-111111111111" };
+  await assert.rejects(() => service.createCheckout(passenger, checkout), /timed out/);
+  await assert.rejects(
+    () => service.createCheckout(passenger, checkout),
+    (error) => error.status === 409 && /previous checkout request is unresolved/i.test(error.message),
+  );
+  assert.equal(providerCalls, 1);
+  assert.equal(inserts, 1);
+  assert.ok(intent.provider_reference);
+});
+
 test("concurrent checkout requests reuse one Paystack intent across API clients", async () => {
   let lockHeld = false;
   const waiters = [];
