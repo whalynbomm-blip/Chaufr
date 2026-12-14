@@ -4,21 +4,22 @@ Status: staging work in progress. This checklist is not a production approval.
 
 ## Current verification snapshot — 14 December 2026
 
-Pull request #2 head: `e72a448761b2f8220a37a5d6267574948048bf18` (documentation-only release-readiness update). PR remains open, draft and unmerged.
+Pull request #2 head: `67e28e46d59282d0657c14b8a6166d9c0c732068`. PR remains open, draft and unmerged.
 
-- API tests and Docker: [run 49359441784](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359441784) — completed successfully.
-- Fare engine/PostgreSQL: [run 49359442022](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359442022) — completed successfully.
-- Passenger and driver Android debug APKs: [run 49359442045](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359442045) — completed successfully.
-- CodeQL JavaScript and Java/Kotlin: [run 49359441909](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359441909) — JavaScript analysis and upload passed; Java/Kotlin analysis was still in progress at the latest check, currently beyond the Android build and running SARIF analysis/upload. Do not mark the complete CodeQL workflow passed until the run concludes successfully.
+- API tests and Docker: [run 49359441784](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359441784) — passed on the earlier documentation head.
+- Fare engine/PostgreSQL: [run 49359442022](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359442022) — passed on the earlier documentation head.
+- Passenger and driver Android debug APKs: [run 49359442045](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359442045) — passed on the earlier documentation head.
+- CodeQL: [run 49359441909](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49359441909) — JavaScript job passed. Java/Kotlin job ended `cancelled`; Android build and SARIF analysis steps completed successfully, but GitHub Security upload was skipped. The overall CodeQL workflow is not a verified pass.
+- The later commits adding fare-quote rate limiting and its HTTP regression test have not yet had a verified CI run in this record. Do not infer test success from the code being committed.
 
-The latest application-code changes are earlier than this documentation-only head. Recurring-ride validation and malformed-weekday regression tests are in the application code head `fc16a5dd8ffa5c6e86f69b3179301e92061579ba`. The Android APK workflow above built the current PR head. Workflow success is not a zero-alert guarantee: the public Nominatim certificate-pinning review item remains intentionally unresolved pending security acceptance or a controlled geocoding service with managed pin rotation.
+The public Nominatim certificate-pinning review item remains open. Do not add a hard-coded pin without a maintainable certificate-rotation strategy.
 
 ## Fresh code change — 14 December 2026
 
-- Public `POST /v1/fare-quotes` now uses the existing bounded route-request limiter, matching route preview protection. This prevents unauthenticated clients from sending unlimited fare-calculation requests to the API process.
-- Added an HTTP regression test proving that the first 30 requests in a limiter window are accepted and the next request receives HTTP 429.
+- Public `POST /v1/fare-quotes` now uses the existing bounded route-request limiter, matching route preview protection.
+- Added an HTTP regression test: 30 requests are accepted within the configured window and the next request receives HTTP 429.
 - Code commits: [d6c53af](https://github.com/whalynbomm-blip/Chaufr/commit/d6c53affb19ca45e29ec1221532c948b0c690b51) and [c839474](https://github.com/whalynbomm-blip/Chaufr/commit/c839474dcb74ea03812c17f4007238c854955f92).
-- CI for this exact code head has not yet been observed in Actions; treat the change as pending verification until the workflow completes.
+- Documentation refresh: [67e28e4](https://github.com/whalynbomm-blip/Chaufr/commit/67e28e46d59282d0657c14b8a6166d9c0c732068).
 
 ## Implemented in repository
 
