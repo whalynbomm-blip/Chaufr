@@ -92,7 +92,7 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
           }
           // A previous provider initialization may have timed out after Paystack
           // accepted it. Do not create another chargeable intent blindly.
-          throw new AuthError("A payment checkout is already being initialized. Please retry shortly or contact support if it remains unavailable.", 409);
+          throw new AuthError("A previous checkout request is unresolved. Do not submit another payment; contact support before retrying.", 409);
         }
 
         const reference = "chf_" + randomBytes(18).toString("hex");
