@@ -175,17 +175,23 @@ test("ambiguous Paystack transfer errors keep driver payout processing to preven
   const calls = [];
   const pool = {
     async query(sql, params = []) {
-      const query = String(sql);
-      calls.push({ query, params });
-      if (query.includes("FROM trips t JOIN driver_payout_accounts")) {
-        return { rowCount: 1, rows: [{
-          id: "44444444-4444-4444-8444-444444444444",
-          driver_user_id: "55555555-5555-4555-8555-555555555555",
-          driver_earnings: "88.00", reward_redemption: "false",
-          paystack_recipient_code: "RCP_test",
-        }] };
-      }
+      const query = String(sql); calls.push({ query, params });
       return { rowCount: 1, rows: [] };
+    },
+    async connect() {
+      return {
+        async query(sql, params = []) {
+          const query = String(sql); calls.push({ query, params });
+          if (query.includes("FROM trips t JOIN driver_payout_accounts")) return { rowCount: 1, rows: [{
+            id: "44444444-4444-4444-8444-444444444444",
+            driver_user_id: "55555555-5555-4555-8555-555555555555",
+            driver_earnings: "88.00", reward_redemption: "false", paystack_recipient_code: "RCP_test",
+          }] };
+          if (query.includes("SELECT id,status FROM driver_payouts")) return { rowCount: 0, rows: [] };
+          return { rowCount: 1, rows: [] };
+        },
+        release() {},
+      };
     },
   };
   const service = createPaystackService(pool, { enabled: true,
@@ -197,8 +203,13 @@ test("ambiguous Paystack transfer errors keep driver payout processing to preven
       "44444444-4444-4444-8444-444444444444"),
     /network timeout/,
   );
+  const tripLock = calls.find((call) => call.query.includes("FOR UPDATE OF t"));
+  assert.ok(tripLock, "trip row must be locked before claiming a payout");
+  const duplicateCheck = calls.find((call) => call.query.includes("SELECT id,status FROM driver_payouts"));
+  assert.ok(duplicateCheck, "existing processing/paid payouts must be checked");
   const payoutInsert = calls.find((call) => call.query.includes("INSERT INTO driver_payouts"));
   assert.ok(payoutInsert?.query.includes("'processing')"), "payout must be processing before the provider request starts");
+  assert.ok(calls.some((call) => call.query === "COMMIT"), "payout claim must commit before provider request");
   const payoutUpdate = calls.find((call) => call.query.includes("UPDATE driver_payouts SET status='processing'"));
   assert.ok(payoutUpdate, "ambiguous transfer must remain processing");
   assert.equal(calls.some((call) => call.query.includes("SET status=$2") && call.params[1] === "failed"), false);
