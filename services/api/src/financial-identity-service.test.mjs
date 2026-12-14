@@ -197,6 +197,8 @@ test("ambiguous Paystack transfer errors keep driver payout processing to preven
       "44444444-4444-4444-8444-444444444444"),
     /network timeout/,
   );
+  const payoutInsert = calls.find((call) => call.query.includes("INSERT INTO driver_payouts"));
+  assert.ok(payoutInsert?.query.includes("'processing')"), "payout must be processing before the provider request starts");
   const payoutUpdate = calls.find((call) => call.query.includes("UPDATE driver_payouts SET status='processing'"));
   assert.ok(payoutUpdate, "ambiguous transfer must remain processing");
   assert.equal(calls.some((call) => call.query.includes("SET status=$2") && call.params[1] === "failed"), false);
