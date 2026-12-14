@@ -10,6 +10,27 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+private const val MAX_CHAUFR_API_RESPONSE_BYTES = 1_048_576
+
+private fun readBoundedApiResponse(connection: HttpURLConnection, status: Int): String {
+    val input = if (status in 200..299) connection.inputStream else connection.errorStream ?: return ""
+    val output = java.io.ByteArrayOutputStream()
+    input.use { stream ->
+        val buffer = ByteArray(8_192)
+        var totalBytes = 0
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            if (count > MAX_CHAUFR_API_RESPONSE_BYTES - totalBytes) {
+                throw IOException("Chaufr API response exceeded the size limit")
+            }
+            output.write(buffer, 0, count)
+            totalBytes += count
+        }
+    }
+    return String(output.toByteArray(), Charsets.UTF_8)
+}
+
 /** Calls the shared Chaufr API. Fare coefficients are never sent by the app. */
 object ChaufrApi {
     suspend fun submitTripRating(baseUrl: String, token: String, tripId: String, score: Int, comment: String = ""): JSONObject =
@@ -91,8 +112,7 @@ object ChaufrApi {
                 connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             }
             val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val body = readBoundedApiResponse(connection, status)
             val result = if (body.isBlank()) JSONObject() else runCatching { JSONObject(body) }
                 .getOrElse { JSONObject().put("error", "The Chaufr server returned an unreadable response (HTTP $status).") }
             if (status !in 200..299) {
@@ -236,8 +256,7 @@ object ChaufrApi {
                 .put("vehicleCategory", vehicleCategory)
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream.bufferedReader().use { it.readText() }
+            val body = readBoundedApiResponse(connection, status)
             if (status !in 200..299) throw IllegalStateException("Chaufr API request failed (HTTP $status)")
             JSONObject(body)
         } finally {
