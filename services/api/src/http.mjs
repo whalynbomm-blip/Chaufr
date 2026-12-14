@@ -91,7 +91,7 @@ export const developmentFareConfig = () => ({
   },
 });
 
-export function createAppServer({ fareConfig = developmentFareConfig(), database = null, routesService = createOpenStreetMapRoutesService(), trustProxy = process.env.NODE_ENV === "production" } = {}) {
+export function createAppServer({ fareConfig = developmentFareConfig(), database = null, routesService = createOpenStreetMapRoutesService(), trustProxy = process.env.NODE_ENV === "production", geocodingFetch = globalThis.fetch } = {}) {
   const authService = database ? createAuthService(database) : null;
   const driverService = database ? createDriverService(database, undefined, fareConfig) : null;
   const ownerService = database ? createOwnerService(database, fareConfig) : null;
@@ -645,9 +645,6 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
       }
 
       if (request.method === "POST" && ["/v1/geocoding/search", "/v1/geocoding/reverse"].includes(url.pathname)) {
-        if (!(await geocodingLimiter.consume("application")).allowed) {
-          throw new AuthError("Address lookup is busy. Please wait a moment and try again.", 429);
-        }
         const body = await readJson(request, 1024);
         const upstreamUrl = new URL(
           url.pathname.endsWith("/search") ? "/search" : "/reverse",
@@ -670,9 +667,12 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
           upstreamUrl.searchParams.set("lat", String(latitude));
           upstreamUrl.searchParams.set("lon", String(longitude));
         }
+        if (!(await geocodingLimiter.consume("application")).allowed) {
+          throw new AuthError("Address lookup is busy. Please wait a moment and try again.", 429);
+        }
         let upstream;
         try {
-          upstream = await fetch(upstreamUrl, {
+          upstream = await geocodingFetch(upstreamUrl, {
             headers: { "User-Agent": "Chaufr/1.0 (https://github.com/whalynbomm-blip/Chaufr)", "Accept": "application/json" },
             redirect: "error",
             signal: AbortSignal.timeout(8000),
@@ -704,16 +704,22 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
         catch { throw new AuthError("Address lookup returned invalid data.", 502); }
         if (url.pathname.endsWith("/search")) {
           const results = Array.isArray(payload) ? payload.slice(0, 5).flatMap((item) => {
-            const latitude = Number(item?.lat);
-            const longitude = Number(item?.lon);
+            if (typeof item?.lat !== "string" && typeof item?.lat !== "number") return [];
+            if (typeof item?.lon !== "string" && typeof item?.lon !== "number") return [];
+            const latitude = Number(item.lat);
+            const longitude = Number(item.lon);
             if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
                 !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return [];
             return [{ label: String(item.display_name ?? "Selected map location").slice(0, 300), latitude, longitude }];
           }) : [];
           return json(response, 200, { results, requestId });
         }
-        const latitude = Number(payload?.lat);
-        const longitude = Number(payload?.lon);
+        if ((typeof payload?.lat !== "string" && typeof payload?.lat !== "number") ||
+            (typeof payload?.lon !== "string" && typeof payload?.lon !== "number")) {
+          throw new AuthError("Address lookup returned invalid coordinates.", 502);
+        }
+        const latitude = Number(payload.lat);
+        const longitude = Number(payload.lon);
         const label = typeof payload?.display_name === "string" ? payload.display_name.slice(0, 300) : "Selected map location";
         if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
             !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
