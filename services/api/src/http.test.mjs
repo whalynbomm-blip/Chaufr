@@ -239,3 +239,21 @@ test("geocoding proxy rejects invalid coordinates and oversized search terms", a
     assert.equal(search.status, 400);
   });
 });
+
+
+test("Paystack webhook rate limit rejects floods before webhook processing", async () => {
+  let processed = 0;
+  const paystackService = {
+    handleWebhook: async () => { processed += 1; return { received: true }; },
+  };
+  await withServer(async (base) => {
+    for (let i = 0; i < 300; i += 1) {
+      const response = await fetch(base + "/v1/webhooks/paystack", { method: "POST", body: "{}" });
+      assert.equal(response.status, 200, `webhook request ${i + 1} should be allowed`);
+    }
+    const limited = await fetch(base + "/v1/webhooks/paystack", { method: "POST", body: "{}" });
+    assert.equal(limited.status, 429);
+    assert.match((await limited.json()).error, /webhook rate limit/i);
+    assert.equal(processed, 300, "limited webhook must not reach signature verification or processing");
+  }, { paystackService });
+});
