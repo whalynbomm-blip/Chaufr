@@ -307,13 +307,27 @@ export function createMobilityService(pool, routesService, pushService = null, s
       if (!UUID.test(String(contactId))) throw new AuthError("Contact ID is invalid");
       const code=String(input.code??"").trim();
       if (!/^\d{6}$/.test(code)) throw new AuthError("Enter the six-digit verification code");
-      const result=await pool.query("SELECT verification_code_hash,verification_expires_at,verification_attempts FROM trusted_contacts WHERE id=$1 AND user_id=$2",[contactId,user.id]);
-      if (!result.rowCount) throw new AuthError("Trusted contact not found",404);
-      const row=result.rows[0];
-      if (!row.verification_code_hash || !row.verification_expires_at || new Date(row.verification_expires_at).getTime()<=Date.now()) throw new AuthError("Verification code expired. Request a new code.",410);
-      if (Number(row.verification_attempts)>=5) throw new AuthError("Too many verification attempts. Request a new code.",429);
-      if (row.verification_code_hash!==trustedContactCodeHash(contactId,code)) { await pool.query("UPDATE trusted_contacts SET verification_attempts=verification_attempts+1 WHERE id=$1 AND user_id=$2",[contactId,user.id]); throw new AuthError("The verification code is incorrect"); }
-      await pool.query("UPDATE trusted_contacts SET verified_at=now(),verification_code_hash=NULL,verification_expires_at=NULL,verification_attempts=0 WHERE id=$1 AND user_id=$2",[contactId,user.id]);
+      // Compare the code and consume an attempt in one UPDATE. PostgreSQL
+      // serializes concurrent updates to this row, preventing parallel guesses
+      // from bypassing the five-attempt limit.
+      const result=await pool.query(
+        "UPDATE trusted_contacts SET " +
+        "verification_attempts=CASE WHEN verification_code_hash=$3 THEN 0 ELSE verification_attempts+1 END, " +
+        "verified_at=CASE WHEN verification_code_hash=$3 THEN now() ELSE verified_at END, " +
+        "verification_code_hash=CASE WHEN verification_code_hash=$3 THEN NULL ELSE verification_code_hash END, " +
+        "verification_expires_at=CASE WHEN verification_code_hash=$3 THEN NULL ELSE verification_expires_at END " +
+        "WHERE id=$1 AND user_id=$2 AND verification_code_hash IS NOT NULL " +
+        "AND verification_expires_at>now() AND verification_attempts<5 " +
+        "RETURNING verification_code_hash IS NULL AS verified,verification_attempts",
+        [contactId,user.id,trustedContactCodeHash(contactId,code)],
+      );
+      if (!result.rowCount) {
+        const state=await pool.query("SELECT verification_attempts,verification_expires_at FROM trusted_contacts WHERE id=$1 AND user_id=$2",[contactId,user.id]);
+        if (!state.rowCount) throw new AuthError("Trusted contact not found",404);
+        if (Number(state.rows[0].verification_attempts)>=5) throw new AuthError("Too many verification attempts. Request a new code.",429);
+        throw new AuthError("Verification code expired. Request a new code.",410);
+      }
+      if (!result.rows[0].verified) throw new AuthError("The verification code is incorrect");
       return {verified:true,contactId};
     },
 
