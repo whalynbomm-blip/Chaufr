@@ -296,9 +296,17 @@ export function createMobilityService(pool, routesService, pushService = null, s
       const contact=await pool.query("SELECT id,phone_e164 FROM trusted_contacts WHERE id=$1 AND user_id=$2",[contactId,user.id]);
       if (!contact.rowCount) throw new AuthError("Trusted contact not found",404);
       const code=String(randomInt(0,1000000)).padStart(6,"0");
-      await pool.query("UPDATE trusted_contacts SET verification_code_hash=$3,verification_expires_at=now()+interval '10 minutes',verification_attempts=0 WHERE id=$1 AND user_id=$2",[contactId,user.id,trustedContactCodeHash(contactId,code)]);
-      try { await smsSender.send(contact.rows[0].phone_e164,"Your Chaufr trusted-contact verification code is "+code+". It expires in 10 minutes. Do not share this code."); }
-      catch { await pool.query("UPDATE trusted_contacts SET verification_code_hash=NULL,verification_expires_at=NULL,verification_attempts=0 WHERE id=$1 AND user_id=$2",[contactId,user.id]); throw new AuthError("We could not deliver the verification SMS. Please try again later.",502); }
+      const codeHash=trustedContactCodeHash(contactId,code);
+      await pool.query("UPDATE trusted_contacts SET verification_code_hash=$3,verification_expires_at=now()+interval '10 minutes',verification_attempts=0 WHERE id=$1 AND user_id=$2",[contactId,user.id,codeHash]);
+      try {
+        const delivery=await smsSender.send(contact.rows[0].phone_e164,"Your Chaufr trusted-contact verification code is "+code+". It expires in 10 minutes. Do not share this code.");
+        if(delivery?.sent!==true) throw new Error("SMS provider did not confirm message acceptance");
+      } catch {
+        // Only clear the code from this attempt. A concurrent resend may have
+        // installed a newer code while this provider request was in flight.
+        await pool.query("UPDATE trusted_contacts SET verification_code_hash=NULL,verification_expires_at=NULL,verification_attempts=0 WHERE id=$1 AND user_id=$2 AND verification_code_hash=$3",[contactId,user.id,codeHash]);
+        throw new AuthError("We could not deliver the verification SMS. Please try again later.",502);
+      }
       return {sent:true,expiresInSeconds:600};
     },
 
