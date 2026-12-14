@@ -3,10 +3,17 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const invalid = (message) => Object.assign(new Error(message), { status: 400 });
 
 function validPoint(point, label) {
-  const latitude = Number(point?.latitude);
-  const longitude = Number(point?.longitude);
-  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
-      !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+  const coordinate = (value) => {
+    // Accept numeric JSON values and non-empty numeric strings, but do not
+    // coerce null, booleans or blank strings into the valid coordinate zero.
+    if (typeof value !== "number" && !(typeof value === "string" && value.trim() !== "")) return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  const latitude = coordinate(point?.latitude);
+  const longitude = coordinate(point?.longitude);
+  if (latitude === null || latitude < -90 || latitude > 90 ||
+      longitude === null || longitude < -180 || longitude > 180) {
     throw invalid(label + " coordinates are invalid");
   }
   return { latitude, longitude };
