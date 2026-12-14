@@ -1,22 +1,21 @@
--- Enable row-level security on every table in the exposed public schema.
--- Chaufr mobile clients must call the backend API; they must never connect
--- directly to these tables using a Supabase publishable/anon key.
---
--- The API uses a server-side PostgreSQL connection. Keep DATABASE_URL private.
--- This migration intentionally creates no client policies: access is mediated
--- by the authenticated API service layer, not direct Supabase Data API access.
+-- Enable row-level security on every table in the migration's active schema.
+-- In production this is normally public; using current_schema() also keeps
+-- isolated migration-test schemas safe and representative.
+-- Chaufr clients access data only through the authenticated backend API.
 
 DO $$
 DECLARE
+  target_schema TEXT := current_schema();
   table_record RECORD;
 BEGIN
   FOR table_record IN
     SELECT tablename
     FROM pg_tables
-    WHERE schemaname = 'public'
+    WHERE schemaname = target_schema
   LOOP
     EXECUTE format(
-      'ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',
+      'ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY',
+      target_schema,
       table_record.tablename
     );
   END LOOP;
