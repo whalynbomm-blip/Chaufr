@@ -30,6 +30,9 @@ test("registration, login, session validation and logout work with PostgreSQL", 
     assert.equal(registered.user.email, "passenger@example.com");
     assert.equal(registered.user.role, "passenger");
     assert.match(registered.accessToken, /^chf_/);
+    const sessionLifetimeMs = Date.parse(registered.expiresAt) - Date.now();
+    assert.ok(sessionLifetimeMs > 6 * 24 * 60 * 60 * 1000);
+    assert.ok(sessionLifetimeMs <= 7 * 24 * 60 * 60 * 1000);
     assert.equal(await auth.authenticate(registered.accessToken) !== null, true);
 
     const loggedIn = await auth.login({
