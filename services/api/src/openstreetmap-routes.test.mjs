@@ -24,6 +24,8 @@ test("OSRM converts OpenStreetMap road-route measurements", async () => {
   assert.equal(route.trafficAware, false);
   assert.equal(route.routeProvider, "openstreetmap_osrm");
   assert.match(request.url, /^https:\/\/osrm\.test\/route\/v1\/driving\/18\.4,-33\.9;18\.5,-33\.95/);
+  assert.ok(request.options.signal instanceof AbortSignal);
+  assert.equal(request.options.signal.aborted, false);
 });
 
 test("OSRM rejects invalid coordinates before calling provider", async () => {
