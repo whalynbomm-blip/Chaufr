@@ -18,9 +18,16 @@ const clean = (value, field, max = 160) => {
   if (typeof value !== "string" || value.trim().length < 2 || value.trim().length > max) throw new AuthError(field + " is invalid");
   return value.trim();
 };
-const validPoint = (point) => point && Number.isFinite(Number(point.latitude)) &&
-  Number(point.latitude) >= -90 && Number(point.latitude) <= 90 &&
-  Number.isFinite(Number(point.longitude)) && Number(point.longitude) >= -180 && Number(point.longitude) <= 180;
+const validCoordinate = (value, min, max) => {
+  // JSON clients may send numeric strings, but null, booleans and blank strings
+  // must not silently coerce to the valid coordinate 0.
+  if (typeof value !== "number" && !(typeof value === "string" && value.trim() !== "")) return false;
+  const coordinate = Number(value);
+  return Number.isFinite(coordinate) && coordinate >= min && coordinate <= max;
+};
+const validPoint = (point) => Boolean(point && typeof point === "object" && !Array.isArray(point) &&
+  validCoordinate(point.latitude, -90, 90) &&
+  validCoordinate(point.longitude, -180, 180));
 
 function schedulePayload(input, routesService) {
   if (!validPoint(input.origin) || !validPoint(input.destination)) throw new AuthError("Valid pickup and destination coordinates are required");
@@ -29,9 +36,6 @@ function schedulePayload(input, routesService) {
   const verified = routesService.verifyRouteQuote(input.routeQuoteToken, input.origin, input.destination, input.vehicleCategory);
   const redeemReward = input.redeemReward === true;
   if (redeemReward) throw new AuthError("Reward tickets can only be redeemed on an immediate ride request for now");
-  if (redeemReward && (verified.route.durationMinutes < 5 || verified.route.durationMinutes > 20)) {
-    throw new AuthError("A free ride reward can only be used on a journey lasting 5 to 20 minutes");
-  }
   return {
     pickupLabel: clean(input.pickupLabel, "Pickup"),
     destinationLabel: clean(input.destinationLabel, "Destination"),
