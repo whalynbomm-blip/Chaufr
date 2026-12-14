@@ -16,8 +16,12 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
   };
   const call = async (path, method = "GET", body) => {
     if (!secretKey) throw new AuthError("Paystack is not configured. Contact Chaufr support.", 503);
+    // Bound provider latency so a stalled Paystack connection cannot occupy an
+    // API request indefinitely. Ambiguous payout/refund outcomes remain in
+    // processing and are resolved through the existing webhook/reconciliation flow.
     const response = await fetchImpl("https://api.paystack.co" + path, {
       method, headers: { authorization: "Bearer " + secretKey, "content-type": "application/json" },
+      signal: AbortSignal.timeout(15_000),
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const data = await response.json().catch(() => ({}));
