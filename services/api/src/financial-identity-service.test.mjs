@@ -19,7 +19,7 @@ test("ambiguous Paystack initialization cannot create a second pending checkout"
           if (query.includes("SELECT id,provider_reference,checkout_url")) return intent ? { rows: [{ ...intent }], rowCount: 1 } : { rows: [], rowCount: 0 };
           if (query.includes("INSERT INTO payment_intents")) {
             inserts += 1;
-            intent = { id: "intent-1", provider_reference: params[5], checkout_url: null, checkout_access_code: null };
+            intent = { id: "intent-1", provider_reference: params[5], checkout_url: null, checkout_access_code: null, expires_at: "2099-01-01T00:00:00.000Z" };
             return { rows: [{ id: intent.id }], rowCount: 1 };
           }
           return { rows: [], rowCount: 1 };
@@ -73,7 +73,7 @@ test("concurrent checkout requests reuse one Paystack intent across API clients"
             return intent ? { rows: [{ ...intent }], rowCount: 1 } : { rows: [], rowCount: 0 };
           }
           if (query.includes("INSERT INTO payment_intents")) {
-            intent = { id: "intent-1", provider_reference: params[5], checkout_url: null, checkout_access_code: null };
+            intent = { id: "intent-1", provider_reference: params[5], checkout_url: null, checkout_access_code: null, expires_at: "2099-01-01T00:00:00.000Z" };
             return { rows: [{ id: intent.id }], rowCount: 1 };
           }
           if (query.includes("UPDATE payment_intents SET checkout_url")) {
@@ -105,6 +105,39 @@ test("concurrent checkout requests reuse one Paystack intent across API clients"
   assert.equal(first.intentId, second.intentId);
   assert.equal(first.reference, second.reference);
   assert.equal(first.checkoutUrl, second.checkoutUrl);
+});
+
+test("expired pending checkout blocks a new Paystack intent until reconciliation", async () => {
+  let inserts = 0;
+  const pool = {
+    async connect() {
+      return {
+        async query(sql) {
+          const query = String(sql);
+          if (query.includes("pg_advisory_lock") || query.includes("pg_advisory_unlock")) return { rows: [], rowCount: 1 };
+          if (query.includes("SELECT id, quoted_total")) return { rows: [{ id: "trip-1", quoted_total: "50.00", passenger_payable: "50.00", status: "requested", payment_status: "unpaid" }], rowCount: 1 };
+          if (query.includes("SELECT email FROM users")) return { rows: [{ email: "passenger@example.test" }], rowCount: 1 };
+          if (query.includes("SELECT id,provider_reference,checkout_url")) return { rows: [{
+            id: "expired-intent", provider_reference: "chf_expired", checkout_url: "https://checkout.example.test/expired",
+            checkout_access_code: "expired-access", expires_at: "2020-01-01T00:00:00.000Z",
+          }], rowCount: 1 };
+          if (query.includes("INSERT INTO payment_intents")) { inserts += 1; return { rows: [{ id: "unexpected-new-intent" }], rowCount: 1 }; }
+          return { rows: [], rowCount: 1 };
+        },
+        release() {},
+      };
+    },
+  };
+  const service = createPaystackService(pool, { enabled: true, secretKey: "test_secret",
+    fetchImpl: async () => { throw new Error("Provider must not be called"); },
+  });
+  await assert.rejects(
+    () => service.createCheckout({ id: "passenger-1", role: "passenger" }, {
+      purpose: "passenger_trip", tripId: "11111111-1111-4111-8111-111111111111",
+    }),
+    (error) => error.status === 409 && /unresolved or expired/i.test(error.message),
+  );
+  assert.equal(inserts, 0);
 });
 
 test("concurrent refund requests are serialized by locking the trip row", async () => {
