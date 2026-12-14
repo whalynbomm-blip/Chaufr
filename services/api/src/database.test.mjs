@@ -63,6 +63,22 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
     );
     assert.equal(rateLimitAcl.rows[0].public_has_access, false);
 
+    const clientRoleAcl = await pool.query(
+      `SELECT r.rolname, EXISTS (
+         SELECT 1
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) acl
+         WHERE n.nspname = $1 AND c.relname = 'api_rate_limit_buckets'
+           AND acl.grantee = r.oid AND acl.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE')
+       ) AS has_access
+       FROM pg_roles r WHERE r.rolname IN ('anon','authenticated')`,
+      [schema],
+    );
+    for (const role of clientRoleAcl.rows) {
+      assert.equal(role.has_access, false, `${role.rolname} must not access API rate-limit buckets`);
+    }
+
     const applied = await pool.query("SELECT filename FROM schema_migrations ORDER BY filename");
     assert.deepEqual(applied.rows.map((row) => row.filename), first);
   } finally {
