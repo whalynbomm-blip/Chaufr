@@ -32,6 +32,7 @@ import android.view.ViewGroup
 import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView.OnDidFailLoadingMapListener
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.annotations.PolylineOptions
 import androidx.compose.ui.Modifier
@@ -78,6 +79,7 @@ fun PassengerLiveTripMap(snapshot: JSONObject) {
             Text("LIVE TRIP MAP", color = Color(0xFF14243A), fontWeight = FontWeight.Bold)
             OpenMapLibreTripView(pickup, destination, driverPoint, points)
             Text("If map tiles are unavailable, your trip status and route estimate remain available. Reconnect and try again.", color = Color(0xFF64748B))
+            if (mapError.isNotBlank()) Text(mapError, color = Color(0xFFB42318))
             if (!mapHasInternet) Text("Map unavailable offline. Your trip details and last known driver location remain available; reconnect to load map tiles.", color = Color(0xFFB45309), fontWeight = FontWeight.SemiBold)
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -168,7 +170,9 @@ private fun OpenMapLibreTripView(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var mapView by remember { mutableStateOf<MapView?>(null) }
+    var mapFailureListener by remember { mutableStateOf<OnDidFailLoadingMapListener?>(null) }
     var liveMap by remember { mutableStateOf<MapLibreMap?>(null) }
+    var mapError by remember { mutableStateOf("") }
     AndroidView(
         modifier = Modifier.fillMaxWidth().height(250.dp),
         factory = { ctx ->
@@ -176,6 +180,12 @@ private fun OpenMapLibreTripView(
             MapView(ctx).also { view ->
                 mapView = view
                 view.onCreate(Bundle())
+                OnDidFailLoadingMapListener { _ ->
+                    mapError = "The live trip map could not load. Check your connection; trip details remain available."
+                }.also { listener ->
+                    mapFailureListener = listener
+                    view.addOnDidFailLoadingMapListener(listener)
+                }
                 view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 view.getMapAsync { map ->
                     map.setStyle("https://tiles.openfreemap.org/styles/liberty") {
@@ -214,6 +224,8 @@ private fun OpenMapLibreTripView(
         if (currentState.isAtLeast(Lifecycle.State.RESUMED)) view?.onResume()
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            mapFailureListener?.let { listener -> view?.removeOnDidFailLoadingMapListener(listener) }
+            mapFailureListener = null
             if (lifecycleOwner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
                 if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view?.onPause()
                 if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view?.onStop()
