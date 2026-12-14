@@ -306,21 +306,43 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
     async createRefundRequest(passenger, tripId, reason = "Passenger cancellation") {
       if (passenger?.role !== "passenger") throw new AuthError("Passenger account required", 403);
       if (!uuid.test(tripId ?? "")) throw new AuthError("Invalid trip ID");
-      const result = await pool.query(
-        "SELECT p.id AS intent_id,p.amount_minor FROM payment_intents p JOIN trips t ON t.id=p.trip_id " +
-        "WHERE t.id=$1 AND t.passenger_user_id=$2 AND t.status IN ('cancelled','completed') AND p.status='paid' LIMIT 1",
-        [tripId, passenger.id],
-      );
-      if (!result.rowCount) return { refundRequested: false, reason: "No settled payment exists for this trip" };
-      const existing = await pool.query("SELECT id,status FROM payment_refunds WHERE trip_id=$1 AND status NOT IN ('rejected','failed') LIMIT 1", [tripId]);
-      if (existing.rowCount) return { refundRequested: true, refundId: existing.rows[0].id, status: existing.rows[0].status };
-      const row = result.rows[0];
-      const inserted = await pool.query(
-        "INSERT INTO payment_refunds(trip_id,payment_intent_id,passenger_user_id,amount_minor,reason,requested_by) " +
-        "VALUES($1,$2,$3,$4,$5,$3) RETURNING id,status,amount_minor",
-        [tripId, row.intent_id, passenger.id, row.amount_minor, String(reason).slice(0, 300)],
-      );
-      return { refundRequested: true, refundId: inserted.rows[0].id, status: inserted.rows[0].status, amount: Number(inserted.rows[0].amount_minor) / 100 };
+      // Lock the trip while checking for an existing refund. This serializes
+      // simultaneous requests for the same trip without blocking other trips.
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const result = await client.query(
+          "SELECT p.id AS intent_id,p.amount_minor FROM payment_intents p JOIN trips t ON t.id=p.trip_id " +
+          "WHERE t.id=$1 AND t.passenger_user_id=$2 AND t.status IN ('cancelled','completed') AND p.status='paid' " +
+          "ORDER BY p.created_at DESC LIMIT 1 FOR UPDATE OF t",
+          [tripId, passenger.id],
+        );
+        if (!result.rowCount) {
+          await client.query("COMMIT");
+          return { refundRequested: false, reason: "No settled payment exists for this trip" };
+        }
+        const existing = await client.query(
+          "SELECT id,status FROM payment_refunds WHERE trip_id=$1 AND status NOT IN ('rejected','failed') LIMIT 1",
+          [tripId],
+        );
+        if (existing.rowCount) {
+          await client.query("COMMIT");
+          return { refundRequested: true, refundId: existing.rows[0].id, status: existing.rows[0].status };
+        }
+        const row = result.rows[0];
+        const inserted = await client.query(
+          "INSERT INTO payment_refunds(trip_id,payment_intent_id,passenger_user_id,amount_minor,reason,requested_by) " +
+          "VALUES($1,$2,$3,$4,$5,$3) RETURNING id,status,amount_minor",
+          [tripId, row.intent_id, passenger.id, row.amount_minor, String(reason).slice(0, 300)],
+        );
+        await client.query("COMMIT");
+        return { refundRequested: true, refundId: inserted.rows[0].id, status: inserted.rows[0].status, amount: Number(inserted.rows[0].amount_minor) / 100 };
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch {}
+        throw error;
+      } finally {
+        client.release();
+      }
     },
     async requestRefund(owner, refundId) {
       configured();
