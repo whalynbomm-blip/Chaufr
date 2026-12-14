@@ -30,7 +30,7 @@ The migration test now checks that the migration sequence through 0032 can be ap
 - Paystack checkout/verification/webhook integration; payment activation remains disabled by default.
 - Manual owner approval for driver documents; public registration cannot create owner accounts.
 - PostgreSQL migrations through 0032 in source control; migration 0032 adds leased retryable scheduled-reminder delivery.
-- RLS enabled on all 37 public tables and direct client table grants revoked by migration 0031 (historical staging verification).
+- Migration 0031 contains the RLS enablement and direct-client-grant revocation changes for the 37 public tables. The current release evidence does not establish that every policy was exercised against the live staging database; staging RLS enforcement remains an explicit verification gate.
 - CI for API tests, fare tests, Android builds, Docker image and CodeQL.
 
 ## Remaining before staging acceptance
@@ -50,6 +50,8 @@ The migration test now checks that the migration sequence through 0032 can be ap
 
 - Signed passenger and driver release APKs. Owner must generate and store the Android keystore and configure protected GitHub Actions secrets: `CHAUFR_ANDROID_KEYSTORE_BASE64`, `CHAUFR_ANDROID_KEYSTORE_PASSWORD`, `CHAUFR_ANDROID_KEY_ALIAS`, and `CHAUFR_ANDROID_KEY_PASSWORD`.
 - Shared/distributed rate limiting, trusted-proxy policy, monitoring, alerting and operational abuse testing.
+- Authentication throttling currently uses bounded in-memory counters per API process. The network-level key uses the socket peer address; behind a reverse proxy this may represent a shared proxy address rather than an individual client. Before production or horizontal scaling, validate trusted-proxy handling and replace process-local counters with a shared limiter so traffic across instances is enforced consistently.
+
 - Independent security review, role-boundary/IDOR testing, owner recovery and secure document-storage/retention review.
 - POPIA privacy notice, consent, retention/deletion, data-subject request and incident-response approval.
 - Reliable production hosting, managed backups and restore drill, support operations, and compliant map/geocoding/routing capacity.
