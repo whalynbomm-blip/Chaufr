@@ -35,6 +35,8 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       "0030_enable_rls_public_tables.sql",
       "0031_revoke_direct_client_table_privileges.sql",
       "0032_scheduled_reminder_delivery_retry.sql",
+      "0033_shared_api_rate_limits.sql",
+      "0034_lock_down_rate_limit_bucket_privileges.sql",
     ]) {
       assert.ok(first.includes(migration), `expected migration ${migration}`);
     }
@@ -47,6 +49,19 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
     for (const required of ["users", "trips", "driver_presence", "trip_offers", "auth_sessions", "schema_migrations"]) {
       assert.ok(names.has(required), `expected ${required} table`);
     }
+
+    const rateLimitAcl = await pool.query(
+      `SELECT EXISTS (
+         SELECT 1
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) acl
+         WHERE n.nspname = $1 AND c.relname = 'api_rate_limit_buckets'
+           AND acl.grantee = 0 AND acl.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE')
+       ) AS public_has_access`,
+      [schema],
+    );
+    assert.equal(rateLimitAcl.rows[0].public_has_access, false);
 
     const applied = await pool.query("SELECT filename FROM schema_migrations ORDER BY filename");
     assert.deepEqual(applied.rows.map((row) => row.filename), first);
