@@ -13,6 +13,13 @@ Pull request #2 head: `e72a448761b2f8220a37a5d6267574948048bf18` (documentation-
 
 The latest application-code changes are earlier than this documentation-only head. Recurring-ride validation and malformed-weekday regression tests are in the application code head `fc16a5dd8ffa5c6e86f69b3179301e92061579ba`. The Android APK workflow above built the current PR head. Workflow success is not a zero-alert guarantee: the public Nominatim certificate-pinning review item remains intentionally unresolved pending security acceptance or a controlled geocoding service with managed pin rotation.
 
+## Fresh code change — 14 December 2026
+
+- Public `POST /v1/fare-quotes` now uses the existing bounded route-request limiter, matching route preview protection. This prevents unauthenticated clients from sending unlimited fare-calculation requests to the API process.
+- Added an HTTP regression test proving that the first 30 requests in a limiter window are accepted and the next request receives HTTP 429.
+- Code commits: [d6c53af](https://github.com/whalynbomm-blip/Chaufr/commit/d6c53affb19ca45e29ec1221532c948b0c690b51) and [c839474](https://github.com/whalynbomm-blip/Chaufr/commit/c839474dcb74ea03812c17f4007238c854955f92).
+- CI for this exact code head has not yet been observed in Actions; treat the change as pending verification until the workflow completes.
+
 ## Implemented in repository
 
 - Passenger and Driver Android apps, API routes and owner web dashboard.
