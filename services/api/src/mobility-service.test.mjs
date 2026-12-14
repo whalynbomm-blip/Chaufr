@@ -345,3 +345,15 @@ test("SOS continues SMS delivery when trusted-contact account lookup fails", asy
   assert.equal(result.smsSent, 1);
   assert.equal(result.pushFailed, 1);
 });
+
+
+test("recurring ride rejects impossible calendar dates before writing to the database", async () => {
+  let databaseWrites = 0;
+  const pool = { async query() { databaseWrites += 1; return { rowCount: 1, rows: [] }; } };
+  const routes = { verifyRouteQuote() { return { route: { distanceKm: 5, durationMinutes: 15, encodedPolyline: "route", trafficAware: false }, fare: { passengerTotal: 100, pricingMode: "fixed", fareRuleVersion: "test", currency: "ZAR", breakdown: { driverEarnings: 88, platformCommission: 12 } } }; } };
+  const service = createMobilityService(pool, routes);
+  const passenger = { id: passengerId, role: "passenger" };
+  const input = { origin: { latitude: -33.93, longitude: 18.51 }, destination: { latitude: -33.92, longitude: 18.42 }, routeQuoteToken: "valid-quote", pickupLabel: "Pinelands", destinationLabel: "Cape Town CBD", vehicleCategory: "standard", weekdays: [1, 3, 5], localTime: "08:30", startsOn: "2027-02-30", endsOn: "2027-03-31" };
+  await assert.rejects(service.createRecurringRide(passenger, input), /valid recurring ride date range/i);
+  assert.equal(databaseWrites, 0);
+});
