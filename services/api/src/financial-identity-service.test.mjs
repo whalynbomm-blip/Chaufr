@@ -322,6 +322,30 @@ test("late Paystack payout and refund webhooks cannot regress terminal states", 
   assert.equal(calls.some(call => call.query.includes("UPDATE trips SET payment_status='refunded'")), false);
 });
 
+test("unknown Paystack refund webhook events are recorded but do not mutate refund state", async () => {
+  const calls = [];
+  const secretKey = "test_secret";
+  const client = {
+    async query(sql, params = []) {
+      calls.push({ query: String(sql), params });
+      if (String(sql).includes("INSERT INTO payment_provider_events")) return { rowCount: 1, rows: [{ id: "event-unknown-refund" }] };
+      return { rowCount: 0, rows: [] };
+    },
+    release() {},
+  };
+  const pool = {
+    connect: async () => client,
+    query: async (sql, params = []) => { calls.push({ query: String(sql), params }); return { rowCount: 0, rows: [] }; },
+  };
+  const service = createPaystackService(pool, { enabled: true, secretKey });
+  const raw = Buffer.from(JSON.stringify({ event: "refund.pending", data: { id: 303, reference: "refund-pending" } }));
+  const signature = createHmac("sha512", secretKey).update(raw).digest("hex");
+  const result = await service.handleWebhook(raw, signature);
+  assert.equal(result.ignored, true);
+  assert.equal(calls.some((call) => call.query.includes("UPDATE payment_refunds")), false);
+  assert.ok(calls.some((call) => call.query === "COMMIT"));
+});
+
 test("vehicle compliance uploads reject malformed calendar expiry dates before database access", async () => {
   let queried = false;
   const service = createDriverVerificationService({ query: async () => { queried = true; throw new Error("Database must not be touched"); } }, {
