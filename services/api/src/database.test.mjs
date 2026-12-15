@@ -67,6 +67,29 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       assert.ok(first.includes(migration), `expected migration ${migration}`);
     }
 
+    const schemaCreateAcl = await pool.query(
+      `SELECT
+         EXISTS (
+           SELECT 1 FROM pg_namespace n
+           CROSS JOIN LATERAL aclexplode(COALESCE(n.nspacl, acldefault('n', n.nspowner))) acl
+           WHERE n.nspname = $1 AND acl.grantee = 0 AND acl.privilege_type = 'CREATE'
+         ) AS public_can_create,
+         EXISTS (
+           SELECT 1 FROM pg_roles r
+           WHERE r.rolname = 'anon' AND has_schema_privilege(r.oid, $1, 'CREATE')
+         ) AS anon_can_create,
+         EXISTS (
+           SELECT 1 FROM pg_roles r
+           WHERE r.rolname = 'authenticated' AND has_schema_privilege(r.oid, $1, 'CREATE')
+         ) AS authenticated_can_create`,
+      [schema],
+    );
+    assert.deepEqual(
+      schemaCreateAcl.rows[0],
+      { public_can_create: false, anon_can_create: false, authenticated_can_create: false },
+      "PUBLIC and Supabase client roles must not create objects in the application schema",
+    );
+
     const tables = await pool.query(
       "SELECT table_name FROM information_schema.tables WHERE table_schema = $1",
       [schema],
