@@ -103,8 +103,15 @@ export function createDriverService(pool, encryptionKey = process.env.VEHICLE_DA
           [user.id, category, make, model, registrationEncrypted, consumption],
         );
         await client.query(
-          "UPDATE driver_profiles SET licence_number_encrypted = $1, verification_status = 'in_review' WHERE user_id = $2",
+          "UPDATE driver_profiles SET licence_number_encrypted = $1, " +
+          "verification_status = CASE WHEN verification_status='suspended' THEN 'suspended' ELSE 'in_review' END " +
+          "WHERE user_id = $2",
           [licenceEncrypted, user.id],
+        );
+        // A changed vehicle/licence must take the driver offline until review.
+        await client.query(
+          "UPDATE driver_presence SET is_online=false,updated_at=now() WHERE driver_user_id=$1",
+          [user.id],
         );
         await client.query("COMMIT");
         return { vehicle: inserted.rows[0], verificationStatus: "in_review" };
