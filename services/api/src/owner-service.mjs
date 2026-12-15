@@ -112,10 +112,16 @@ export function createOwnerService(pool, fareConfig) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        // Serialize manual verification against document uploads and reviews.
+        const profile = await client.query(
+          "SELECT user_id FROM driver_profiles WHERE user_id=$1 FOR UPDATE",
+          [driverId],
+        );
+        if (!profile.rowCount) throw new AuthError("Driver profile not found", 404);
         if (status === "verified") {
           const evidence = await client.query(
-            "SELECT (SELECT status FROM driver_verification_documents WHERE driver_user_id=$1 AND document_type='drivers_licence' ORDER BY created_at DESC LIMIT 1) AS licence_status, " +
-            "(SELECT status FROM driver_verification_documents WHERE driver_user_id=$1 AND document_type='driver_selfie' ORDER BY created_at DESC LIMIT 1) AS selfie_status",
+            "SELECT (SELECT status FROM driver_verification_documents WHERE driver_user_id=$1 AND document_type='drivers_licence' ORDER BY created_at DESC,id DESC LIMIT 1) AS licence_status, " +
+            "(SELECT status FROM driver_verification_documents WHERE driver_user_id=$1 AND document_type='driver_selfie' ORDER BY created_at DESC,id DESC LIMIT 1) AS selfie_status",
             [driverId],
           );
           if (evidence.rows[0]?.licence_status !== "approved" || evidence.rows[0]?.selfie_status !== "approved") {
