@@ -107,6 +107,19 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
     );
     assert.deepEqual(allTablesRls.rows, [], "every application table must have RLS enabled");
 
+    const clientSchemaCreatePrivileges = await pool.query(
+      `SELECT rolname FROM pg_roles
+       WHERE rolname IN ('anon', 'authenticated')
+         AND has_schema_privilege(oid, $1, 'CREATE')
+       ORDER BY rolname`,
+      [schema],
+    );
+    assert.deepEqual(
+      clientSchemaCreatePrivileges.rows,
+      [],
+      "Supabase client roles must not have effective CREATE privilege on the application schema",
+    );
+
     const clientObjectPrivileges = await pool.query(
       `SELECT r.rolname, c.relname, c.relkind, acl.privilege_type
        FROM pg_class c
