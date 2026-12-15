@@ -49,6 +49,13 @@ test("production startup rejects malformed document encryption keys", () => {
   assert.throws(() => validateProductionEnvironment({ ...valid, DOCUMENT_ENCRYPTION_KEY: "short" }), /DOCUMENT_ENCRYPTION_KEY/);
 });
 
+test("production startup rejects weak fare quote signing secrets", () => {
+  assert.throws(() => validateProductionEnvironment({
+    ...valid,
+    FARE_QUOTE_SIGNING_SECRET: "too-short",
+  }), /FARE_QUOTE_SIGNING_SECRET must contain at least 32 bytes/);
+});
+
 test("production startup rejects malformed Firebase service-account configuration when supplied", () => {
   assert.throws(() => validateProductionEnvironment({ ...valid, FIREBASE_SERVICE_ACCOUNT_JSON: "{}" }), /FIREBASE_SERVICE_ACCOUNT_JSON/);
 });
