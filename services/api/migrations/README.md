@@ -33,7 +33,7 @@ The API applies pending SQL migrations in filename order at startup when `DATABA
 - `0036` — enables RLS on all tables in the active migration schema and revokes PUBLIC, `anon` and `authenticated` privileges on its tables, sequences and functions. Its default-privilege rules are scoped to objects created by the role executing the migration, so future objects created by that same role inherit the revocations.
 - `0037` — removes global default table, sequence and function privileges for `PUBLIC`, `anon` and `authenticated` from objects created by the migration role. PostgreSQL schema-scoped default revokes cannot cancel global default grants; this keeps future objects API-only even when global grants were previously configured.
 - `0038` — normalizes any saved owner pricing configuration to zero ordinary-trip percentage commission, preserving the approved R30 daily-fee-only model. Reward-ride commission remains separately fixed at 5%.
-- `0038` — revokes schema-level `CREATE` from `PUBLIC`, `anon` and `authenticated` in the active migration schema while preserving schema `USAGE` for API tooling.
+- `0039` — revokes schema-level `CREATE` from `PUBLIC`, `anon` and `authenticated` in the active migration schema while preserving schema `USAGE` for API tooling.
 
 ### Migration 0028 deployment check
 
@@ -62,4 +62,4 @@ Resolve any returned trips through an authorised operational review; do not auto
 - Keep the Data API inaccessible to client roles unless a reviewed use case and ownership-specific RLS policies are deliberately added. RLS is defense in depth; it does not replace API authorization.
 
 
-**Staging gate:** migration `0037` changes global default privileges for the role executing migrations, across schemas. Before applying `0036`–`0038` to Supabase, inspect that role and verify the effect on Supabase-managed schemas and extensions. The migrations are committed but have not been applied to staging.
+**Staging gate:** migration `0037` changes global default privileges for the role executing migrations, across schemas. Before applying `0036`–`0039` to Supabase, inspect that role and verify the effect on Supabase-managed schemas and extensions. The migrations are committed but have not been applied to staging.
