@@ -20,6 +20,9 @@ export function validateProductionEnvironment(env = process.env) {
   if (!(env.DATABASE_URL.startsWith("postgres://") || env.DATABASE_URL.startsWith("postgresql://")) ) throw new Error("DATABASE_URL must be a PostgreSQL connection URL");
   decodeKey("VEHICLE_DATA_ENCRYPTION_KEY", env.VEHICLE_DATA_ENCRYPTION_KEY);
   decodeKey("DOCUMENT_ENCRYPTION_KEY", env.DOCUMENT_ENCRYPTION_KEY);
+  if (Buffer.byteLength(env.FARE_QUOTE_SIGNING_SECRET, "utf8") < 32) {
+    throw new Error("FARE_QUOTE_SIGNING_SECRET must contain at least 32 bytes");
+  }
   if (String(env.FARE_CURRENCY || "ZAR").toUpperCase() !== "ZAR") throw new Error("Production currency must be ZAR");
 
   // Paystack remains disabled by default. Production must not start with
