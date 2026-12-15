@@ -577,18 +577,24 @@ test("vehicle compliance uploads reject malformed calendar expiry dates before d
 });
 
 
-test("vehicle compliance upload accepts a real calendar expiry date and persists it", async () => {
-  let insertedParams;
-  const pool = {
-    async query(sql, params) {
-      if (String(sql).includes("INSERT INTO driver_verification_documents")) {
-        assert.match(String(sql), /expiry_date/);
-        insertedParams = params;
+test("vehicle compliance upload locks the profile and persists evidence atomically", async () => {
+  const calls = [];
+  const client = {
+    async query(sql, params = []) {
+      const query = String(sql);
+      calls.push({ query, params });
+      if (query.includes("SELECT user_id FROM driver_profiles")) {
+        return { rowCount: 1, rows: [{ user_id: "driver-expiry-test" }] };
+      }
+      if (query.includes("INSERT INTO driver_verification_documents")) {
+        assert.match(query, /expiry_date/);
         return { rowCount: 1, rows: [{ id: "document-expiry-test", expiry_date: params[8] }] };
       }
       return { rowCount: 1, rows: [] };
     },
+    release() {},
   };
+  const pool = { connect: async () => client };
   const service = createDriverVerificationService(pool, {
     encryptionKey: Buffer.alloc(32, 1).toString("base64"),
   });
@@ -600,10 +606,53 @@ test("vehicle compliance upload accepts a real calendar expiry date and persists
     base64,
     fileName: "roadworthy.pdf",
   });
-  assert.equal(insertedParams[8], "2027-06-30");
   assert.equal(result.document.expiry_date, "2027-06-30");
+  const profileLock = calls.findIndex(call => call.query.includes("SELECT user_id FROM driver_profiles"));
+  const insert = calls.findIndex(call => call.query.includes("INSERT INTO driver_verification_documents"));
+  const profileInvalidation = calls.findIndex(call => call.query.includes("UPDATE driver_profiles SET verification_status='in_review'"));
+  assert.ok(calls[0].query === "BEGIN");
+  assert.ok(profileLock > 0 && insert > profileLock && profileInvalidation > insert);
+  assert.ok(calls.some(call => call.query === "COMMIT"));
+  assert.equal(calls.some(call => call.query === "ROLLBACK"), false);
 });
 
+test("failed document state update rolls back the inserted verification evidence", async () => {
+  const calls = [];
+  const client = {
+    async query(sql) {
+      const query = String(sql); calls.push(query);
+      if (query.includes("SELECT user_id FROM driver_profiles")) return { rowCount: 1, rows: [{ user_id: "driver-rollback" }] };
+      if (query.includes("UPDATE driver_profiles SET verification_status='in_review'")) throw new Error("simulated profile update failure");
+      return { rowCount: 1, rows: [{ id: "document-rollback" }] };
+    },
+    release() {},
+  };
+  const service = createDriverVerificationService({ connect: async () => client }, {
+    encryptionKey: Buffer.alloc(32, 1).toString("base64"),
+  });
+  const base64 = Buffer.from("%PDF-1.7 test document").toString("base64");
+  await assert.rejects(() => service.upload({ id: "driver-rollback", role: "driver" }, {
+    documentType: "drivers_licence",
+    mimeType: "application/pdf",
+    base64,
+  }), /simulated profile update failure/);
+  assert.ok(calls.some(query => query.includes("INSERT INTO driver_verification_documents")));
+  assert.ok(calls.includes("ROLLBACK"));
+  assert.equal(calls.includes("COMMIT"), false);
+});
+
+test("optional document expiry dates reject impossible calendar dates", async () => {
+  const service = createDriverVerificationService({ connect: async () => { throw new Error("Database must not be touched"); } }, {
+    encryptionKey: Buffer.alloc(32, 1).toString("base64"),
+  });
+  const base64 = Buffer.from("%PDF-1.7 test document").toString("base64");
+  await assert.rejects(() => service.upload({ id: "driver-optional-expiry", role: "driver" }, {
+    documentType: "drivers_licence",
+    expiryDate: "2027-02-30",
+    mimeType: "application/pdf",
+    base64,
+  }), /valid calendar expiry date/);
+});
 
 test("owner document review locks the driver profile before applying approval", async () => {
   const calls = [];
