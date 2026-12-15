@@ -51,6 +51,22 @@ jobs:
           cache-dependency-path: services/api/package.json
       - name: Install API dependencies
         run: npm install --no-audit --no-fund
+      - name: Create Supabase client roles for ACL integration tests
+        env:
+          DATABASE_URL: ${{ env.DATABASE_URL }}
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+              CREATE ROLE anon NOLOGIN;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+              CREATE ROLE authenticated NOLOGIN;
+            END IF;
+          END
+          $;
+          SQL
       - name: Syntax-check owner bootstrap script
         run: node --check scripts/bootstrap-owner.mjs
       - name: Run API tests
