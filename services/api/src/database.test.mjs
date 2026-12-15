@@ -24,14 +24,21 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
   });
 
   try {
-    // Seed permissive defaults first so migrations 0036–0037 must actively revoke
-    // them for existing objects and for future objects created by this role.
+    // Seed permissive GLOBAL and schema-specific defaults first. Migration 0036
+    // must remove schema grants; migration 0037 must remove global grants, which
+    // schema-level REVOKE cannot cancel. The CI database is disposable.
+    await pool.query("ALTER DEFAULT PRIVILEGES GRANT ALL ON TABLES TO PUBLIC");
+    await pool.query("ALTER DEFAULT PRIVILEGES GRANT ALL ON SEQUENCES TO PUBLIC");
+    await pool.query("ALTER DEFAULT PRIVILEGES GRANT EXECUTE ON FUNCTIONS TO PUBLIC");
     await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT ALL ON TABLES TO PUBLIC`);
     await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT ALL ON SEQUENCES TO PUBLIC`);
     await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT EXECUTE ON FUNCTIONS TO PUBLIC`);
     for (const role of ["anon", "authenticated"]) {
       const roleExists = await pool.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [role]);
       if (roleExists.rowCount) {
+        await pool.query(`ALTER DEFAULT PRIVILEGES GRANT ALL ON TABLES TO ${role}`);
+        await pool.query(`ALTER DEFAULT PRIVILEGES GRANT ALL ON SEQUENCES TO ${role}`);
+        await pool.query(`ALTER DEFAULT PRIVILEGES GRANT EXECUTE ON FUNCTIONS TO ${role}`);
         await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT ALL ON TABLES TO ${role}`);
         await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT ALL ON SEQUENCES TO ${role}`);
         await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT EXECUTE ON FUNCTIONS TO ${role}`);
