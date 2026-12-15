@@ -388,3 +388,56 @@ test("driver Advantage preferences validate and persist driver profit controls",
   await assert.rejects(() => service.updateAdvantageSettings(driver, { minimumNetPerTrip: -5 }), /minimumNetPerTrip/);
   await assert.rejects(() => service.updateAdvantageSettings({ id: "p", role: "passenger" }, {}), /Driver account required/);
 });
+
+test("changing a verified vehicle takes the driver offline and requires fresh review", async () => {
+  const calls = [];
+  const client = {
+    async query(sql) {
+      const query = String(sql); calls.push(query);
+      if (query.includes("SELECT verification_status FROM driver_profiles")) {
+        return { rowCount: 1, rows: [{ verification_status: "verified" }] };
+      }
+      if (query.includes("INSERT INTO vehicles")) return { rowCount: 1, rows: [{ id: "vehicle-1", status: "pending" }] };
+      if (query.includes("UPDATE driver_profiles")) return { rowCount: 1, rows: [{ verification_status: "in_review" }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() {},
+  };
+  const service = createDriverService({ connect: async () => client }, testKey);
+  const result = await service.submitVehicle({ id: "driver-1", role: "driver" }, {
+    category: "standard", make: "Toyota", model: "Corolla", registration: "CA 123-456",
+    licenceNumber: "123456789012", fuelConsumptionLitresPer100Km: 7.8,
+  });
+  assert.equal(result.verificationStatus, "in_review");
+  const profileUpdate = calls.findIndex(query => query.includes("UPDATE driver_profiles"));
+  const presenceUpdate = calls.findIndex(query => query.includes("UPDATE driver_presence SET is_online=false"));
+  assert.ok(profileUpdate > 0 && presenceUpdate > profileUpdate);
+  assert.ok(calls.includes("COMMIT"));
+});
+
+test("changing a vehicle never clears an owner-imposed driver suspension", async () => {
+  const calls = [];
+  const client = {
+    async query(sql) {
+      const query = String(sql); calls.push(query);
+      if (query.includes("SELECT verification_status FROM driver_profiles")) {
+        return { rowCount: 1, rows: [{ verification_status: "suspended" }] };
+      }
+      if (query.includes("INSERT INTO vehicles")) return { rowCount: 1, rows: [{ id: "vehicle-2", status: "pending" }] };
+      if (query.includes("UPDATE driver_profiles")) return { rowCount: 1, rows: [{ verification_status: "suspended" }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() {},
+  };
+  const service = createDriverService({ connect: async () => client }, testKey);
+  const result = await service.submitVehicle({ id: "driver-2", role: "driver" }, {
+    category: "standard", make: "Toyota", model: "Corolla", registration: "CA 123-456",
+    licenceNumber: "123456789012", fuelConsumptionLitresPer100Km: 7.8,
+  });
+  assert.equal(result.verificationStatus, "suspended");
+  const update = calls.find(query => query.includes("UPDATE driver_profiles"));
+  assert.ok(update.includes("CASE WHEN verification_status='suspended' THEN 'suspended' ELSE 'in_review' END"));
+  assert.ok(calls.some(query => query.includes("UPDATE driver_presence SET is_online=false")));
+  assert.ok(calls.includes("COMMIT"));
+});
+
