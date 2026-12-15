@@ -30,7 +30,7 @@ The API applies pending SQL migrations in filename order at startup when `DATABA
 - `0033` — adds shared PostgreSQL-backed API rate-limit buckets so rate limits are consistent across multiple API instances.
 - `0034` — enables RLS and revokes PUBLIC, `anon` and `authenticated` access to the private rate-limit bucket table.
 - `0035` — reasserts RLS and revokes PUBLIC, `anon` and `authenticated` access to the private API rate-limit bucket table.
-- `0036` — enables RLS on all tables in the active migration schema and revokes PUBLIC, `anon` and `authenticated` privileges on its tables, sequences and functions. Its default-privilege rules are explicitly scoped to objects created by the `postgres` role; verify the actual migration execution role before relying on those defaults for future objects.
+- `0036` — enables RLS on all tables in the active migration schema and revokes PUBLIC, `anon` and `authenticated` privileges on its tables, sequences and functions. Its default-privilege rules are scoped to objects created by the role executing the migration, so future objects created by that same role inherit the revocations.
 
 ### Migration 0028 deployment check
 
