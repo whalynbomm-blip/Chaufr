@@ -182,8 +182,11 @@ test("owner cannot verify a driver until both licence and selfie evidence are ap
   const client = {
     async query(sql, params = []) {
       statements.push({ sql: String(sql), params });
+      if (String(sql).includes("SELECT user_id FROM driver_profiles")) {
+        return { rows: [{ user_id: "driver-1" }], rowCount: 1 };
+      }
       if (String(sql).includes("SELECT (SELECT status FROM driver_verification_documents")) {
-        return { rows: [{ licence_status: "approved", selfie_status: "pending" }] };
+        return { rows: [{ licence_status: "approved", selfie_status: "pending" }], rowCount: 1 };
       }
       return { rows: [], rowCount: 0 };
     },
@@ -196,6 +199,9 @@ test("owner cannot verify a driver until both licence and selfie evidence are ap
   );
   assert.ok(statements.some((entry) => entry.sql === "BEGIN"));
   assert.ok(statements.some((entry) => entry.sql === "ROLLBACK"));
+  const profileLock = statements.findIndex(entry => entry.sql.includes("SELECT user_id FROM driver_profiles") && entry.sql.includes("FOR UPDATE"));
+  const evidenceCheck = statements.findIndex(entry => entry.sql.includes("SELECT (SELECT status FROM driver_verification_documents"));
+  assert.ok(profileLock > 0 && evidenceCheck > profileLock, "verification must lock the profile before checking latest evidence");
   assert.equal(statements.some((entry) => entry.sql.includes("UPDATE driver_profiles")), false);
   assert.equal(statements.some((entry) => entry.sql.includes("INSERT INTO audit_events")), false);
 });
