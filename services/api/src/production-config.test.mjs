@@ -45,6 +45,10 @@ test("production startup fails closed when a core secret is missing", () => {
   assert.throws(() => validateProductionEnvironment(env), /DOCUMENT_ENCRYPTION_KEY/);
 });
 
+test("production startup rejects nonzero ordinary-trip commission", () => {
+  assert.throws(() => validateProductionEnvironment({ ...valid, FARE_COMMISSION_RATE: "0.12" }), /FARE_COMMISSION_RATE must be 0/);
+});
+
 test("production startup rejects a weak fare quote signing secret", () => {
   assert.throws(
     () => validateProductionEnvironment({ ...valid, FARE_QUOTE_SIGNING_SECRET: "short" }),

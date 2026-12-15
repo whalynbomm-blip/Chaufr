@@ -50,7 +50,7 @@ Set secrets and fare configuration only in the hosting provider's private enviro
 | `FARE_CURRENCY` | Currency code; use `ZAR` for South Africa |
 | `FARE_BASE`, `FARE_PER_KM`, `FARE_PER_MINUTE` | Fare calculation inputs |
 | `FARE_OPERATING_PER_KM` | Operating-cost allowance per kilometre |
-| `FARE_COMMISSION_RATE` | Standard platform commission as a decimal fraction (default 0.12) |
+| `FARE_COMMISSION_RATE` | Ordinary-trip percentage commission; must be `0` because the R30 daily activation fee is the standard platform charge |
 | `DAILY_ACTIVATION_FEE` | Driver daily activation fee in ZAR (default 30) |
 | `FARE_MINIMUM` | Minimum passenger fare |
 | `FARE_FUEL_PRICE_PER_LITRE` | Configured fuel price per litre |

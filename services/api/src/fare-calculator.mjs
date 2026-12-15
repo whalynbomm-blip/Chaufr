@@ -3,8 +3,8 @@
  *
  * Schedule mode prices the passenger's fixed fare from the configured journey
  * duration bands, traffic adjustment, vehicle class and a server-side
- * distance/fuel/operating-cost floor. The 12% platform commission is included
- * in the displayed passenger fare and deducted from that fare.
+ * distance/fuel/operating-cost floor. Ordinary trips default to zero percentage
+ * commission; reward rides use a separate approved commission rule.
  *
  * Legacy mode remains available for older test/configuration callers until
  * their fare rules are migrated.
@@ -103,7 +103,7 @@ function calculateScheduledFare(trip, fareConfig, consumption) {
     commissionRate: fareConfig.platformCommissionRate, settings: smartSettings,
   });
 
-  // Standard trip commission is 12% of the passenger fare, not an extra surcharge on top.
+  // Any configured ordinary-trip commission is deducted from the passenger fare; the default is zero.
   const platformCommission = roundMoney(passengerTotal * fareConfig.platformCommissionRate);
   const driverEarnings = roundMoney(passengerTotal - platformCommission);
 

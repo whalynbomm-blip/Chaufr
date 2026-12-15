@@ -12,7 +12,7 @@ const finite = (value, name, min = 0, max = Number.MAX_SAFE_INTEGER) => {
 export function validatePricingConfig(input, current) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new AuthError("Pricing configuration is required");
   const next = { ...clone(current), ...clone(input) };
-  finite(next.platformCommissionRate, "Commission rate", 0, 0.5);
+  finite(next.platformCommissionRate, "Commission rate", 0, 0);
   finite(next.dailyActivationFee, "Daily activation fee", 0, 1000);
   finite(next.fuelPricePerLitre, "Fuel price per litre", 0, 200);
   finite(next.baseFare, "Base fare", 0, 1000);

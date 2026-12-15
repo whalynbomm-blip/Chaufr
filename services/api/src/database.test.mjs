@@ -61,6 +61,7 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       "0035_revoke_client_sequence_and_function_access.sql",
       "0036_harden_active_schema_client_privileges.sql",
       "0037_revoke_global_client_default_privileges.sql",
+      "0038_zero_standard_trip_commission.sql",
     ]) {
       assert.ok(first.includes(migration), `expected migration ${migration}`);
     }
@@ -281,6 +282,19 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       [schema],
     );
     assert.equal(functionAcl.rows[0].public_has_access, false, "PUBLIC must not execute public-schema functions");
+
+    await pool.query(
+      `INSERT INTO platform_pricing_settings (singleton, config, version)
+       VALUES (true, '{"platformCommissionRate":0.12}'::jsonb, 1)
+       ON CONFLICT (singleton) DO UPDATE SET config = EXCLUDED.config, version = 1`,
+    );
+    await pool.query("DELETE FROM schema_migrations WHERE filename = $1", ["0038_zero_standard_trip_commission.sql"]);
+    const afterPricingMigration = await applyMigrations(pool);
+    assert.deepEqual(afterPricingMigration, first);
+    const savedPricing = await pool.query(
+      "SELECT config->>'platformCommissionRate' AS commission_rate FROM platform_pricing_settings WHERE singleton = true",
+    );
+    assert.equal(savedPricing.rows[0].commission_rate, "0", "saved owner pricing must not retain an ordinary-trip commission");
 
     const applied = await pool.query("SELECT filename FROM schema_migrations ORDER BY filename");
     assert.deepEqual(applied.rows.map((row) => row.filename), first);

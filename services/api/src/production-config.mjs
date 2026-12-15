@@ -23,6 +23,11 @@ export function validateProductionEnvironment(env = process.env) {
   if (Buffer.byteLength(env.FARE_QUOTE_SIGNING_SECRET, "utf8") < 32) {
     throw new Error("FARE_QUOTE_SIGNING_SECRET must contain at least 32 bytes");
   }
+  const standardCommissionRate = env.FARE_COMMISSION_RATE == null || env.FARE_COMMISSION_RATE === ""
+    ? 0 : Number(env.FARE_COMMISSION_RATE);
+  if (!Number.isFinite(standardCommissionRate) || standardCommissionRate !== 0) {
+    throw new Error("FARE_COMMISSION_RATE must be 0; ordinary trips use the R30 daily activation fee instead");
+  }
   if (String(env.FARE_CURRENCY || "ZAR").toUpperCase() !== "ZAR") throw new Error("Production currency must be ZAR");
 
   // Paystack remains disabled by default. Production must not start with

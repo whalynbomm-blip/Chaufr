@@ -40,4 +40,4 @@ services:
       - key: DAILY_ACTIVATION_FEE
         value: "30"
       - key: FARE_COMMISSION_RATE
-        value: "0.12"
+        value: "0"

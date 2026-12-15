@@ -13,8 +13,8 @@ test("owner pricing service rejects driver and passenger roles", async () => {
   await assert.rejects(() => service.getOverview({ id: "passenger-1", role: "passenger" }), (error) => error.status === 403);
 });
 
-test("Chaufr standard trip commission remains twelve percent", () => {
-  assert.equal(developmentFareConfig().platformCommissionRate, 0.12);
+test("Chaufr ordinary trips default to no percentage commission", () => {
+  assert.equal(developmentFareConfig().platformCommissionRate, 0);
 });
 
 test("owner default pricing no longer contains the removed R85 duration band", () => {
@@ -37,6 +37,7 @@ test("owner pricing validation rejects overlapping or out-of-order duration band
 
 test("owner pricing validation bounds commission and activation fee", () => {
   const defaults = developmentFareConfig();
+  assert.throws(() => validatePricingConfig({ platformCommissionRate: 0.01 }, defaults), /Commission rate/);
   assert.throws(() => validatePricingConfig({ platformCommissionRate: 0.75 }, defaults), /Commission rate/);
   assert.throws(() => validatePricingConfig({ dailyActivationFee: 1001 }, defaults), /Daily activation fee/);
 });
