@@ -244,7 +244,7 @@ private fun DriverComplianceCard() {
   var documentMessage by remember { mutableStateOf("") }
   var documentSummary by remember { mutableStateOf("Upload every required document. Your account stays offline until the owner approves them.") }
   var documentExpiryDate by remember { mutableStateOf("") }
-  var pendingDocumentType by remember { mutableStateOf("south_african_id") }
+  var pendingDocumentType by remember { mutableStateOf("drivers_licence") }
   var busy by remember { mutableStateOf(false) }
 
   suspend fun refreshDocuments(token: String) {
