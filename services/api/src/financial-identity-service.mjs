@@ -667,11 +667,12 @@ export function createDriverVerificationService(pool, { encryptionKey = process.
         }
         const required = await client.query(
           "SELECT " +
-          "(SELECT status FROM driver_verification_documents WHERE driver_user_id=$1 AND document_type='drivers_licence' ORDER BY created_at DESC LIMIT 1) AS licence_status, " +
-          "(SELECT status FROM driver_verification_documents WHERE driver_user_id=$1 AND document_type='driver_selfie' ORDER BY created_at DESC LIMIT 1) AS selfie_status",
+          "(SELECT status FROM driver_verification_documents WHERE driver_user_id=$1 AND document_type='drivers_licence' ORDER BY created_at DESC,id DESC LIMIT 1) AS licence_status, " +
+          "(SELECT status FROM driver_verification_documents WHERE driver_user_id=$1 AND document_type='driver_selfie' ORDER BY created_at DESC,id DESC LIMIT 1) AS selfie_status",
           [driverId]);
         if (required.rows[0].licence_status === "approved" && required.rows[0].selfie_status === "approved") {
-          await client.query("UPDATE driver_profiles SET verification_status='verified' WHERE user_id=$1", [driverId]);
+          // Document approval must never clear an independent owner suspension.
+          await client.query("UPDATE driver_profiles SET verification_status='verified' WHERE user_id=$1 AND verification_status<>'suspended'", [driverId]);
         } else {
           await client.query("UPDATE driver_profiles SET verification_status='in_review' WHERE user_id=$1 AND verification_status<>'suspended'", [driverId]);
           await client.query("UPDATE driver_presence SET is_online=false,updated_at=now() WHERE driver_user_id=$1", [driverId]);
