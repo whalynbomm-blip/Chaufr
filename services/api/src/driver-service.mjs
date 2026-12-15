@@ -102,10 +102,10 @@ export function createDriverService(pool, encryptionKey = process.env.VEHICLE_DA
            RETURNING id, category, make, model, fuel_consumption_l_per_100km, status, created_at`,
           [user.id, category, make, model, registrationEncrypted, consumption],
         );
-        await client.query(
+        const updatedProfile = await client.query(
           "UPDATE driver_profiles SET licence_number_encrypted = $1, " +
           "verification_status = CASE WHEN verification_status='suspended' THEN 'suspended' ELSE 'in_review' END " +
-          "WHERE user_id = $2",
+          "WHERE user_id = $2 RETURNING verification_status",
           [licenceEncrypted, user.id],
         );
         // A changed vehicle/licence must take the driver offline until review.
@@ -114,7 +114,7 @@ export function createDriverService(pool, encryptionKey = process.env.VEHICLE_DA
           [user.id],
         );
         await client.query("COMMIT");
-        return { vehicle: inserted.rows[0], verificationStatus: "in_review" };
+        return { vehicle: inserted.rows[0], verificationStatus: updatedProfile.rows[0].verification_status };
       } catch (error) {
         await client.query("ROLLBACK");
         throw error;
