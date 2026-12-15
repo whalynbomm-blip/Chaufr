@@ -79,7 +79,7 @@ The public Nominatim certificate-pinning review item remains open. Do not add a 
 - PR #2 remains draft, open and unmerged.
 - Do not merge, deploy, apply staging migrations, or activate live payments without the owner's explicit approval.
 - SOS is not an emergency dispatch service.
-- Preserve approved Chaufr commercial rules: R30 daily driver activation, 12% standard trip commission, 5% reward-ride commission, and 50% of reward-ride platform commission paid to the driver.
+- Preserve approved Chaufr commercial rules: R30 daily driver activation, no ordinary-trip percentage commission, 5% reward-ride commission, and 50% of reward-ride platform commission paid to the driver.
 
 ## Historical verification notes
 
@@ -158,7 +158,7 @@ These checks are branch CI, not staging or production acceptance. The public Nom
 - PR #2 remains draft, open and unmerged.
 - Do not merge, deploy production, apply staging migrations, or activate live payments without the owner's explicit approval.
 - Paystack and driver payouts remain disabled until separate sandbox verification and launch approval.
-- Preserve approved Chaufr commercial rules: R30 daily driver activation, 12% standard trip commission, 5% reward-ride commission, and 50% of reward-ride platform commission paid to the driver.
+- Preserve approved Chaufr commercial rules: R30 daily driver activation, no ordinary-trip percentage commission, 5% reward-ride commission, and 50% of reward-ride platform commission paid to the driver.
 - SOS is not an emergency dispatch service.
 
 ## Latest verified build and security status — 14 December 2026

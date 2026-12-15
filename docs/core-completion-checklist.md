@@ -107,4 +107,4 @@ Payment gateway activation is deliberately reserved for the final stage. Android
 
 ## Release decision
 
-PR #2 remains a draft and unmerged. Do not merge, deploy production, or activate payment processing until owner review and the acceptance gates above are complete. Preserve approved fares, R30 daily activation, 12% standard commission, 5% reward-ride commission, 50% reward-ride payout rule and matching behavior.
+PR #2 remains a draft and unmerged. Do not merge, deploy production, or activate payment processing until owner review and the acceptance gates above are complete. Preserve approved fares, R30 daily activation as the ordinary-trip platform charge, zero ordinary-trip percentage commission, 5% reward-ride commission, 50% reward-ride payout rule and matching behavior.

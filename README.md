@@ -12,7 +12,7 @@ Chaufr is an independent South African ride-hailing platform developed as a GitH
 ## Approved commercial rules
 
 - Daily driver platform activation fee: **R30**, paid before a driver can go online or view offers.
-- Standard trip platform commission: **12%**.
+- Ordinary trip platform commission: **0%**; the R30 daily driver activation fee is the standard platform charge. Reward rides are separate: 5% platform commission, with 50% of that platform amount payable to the driver through the request workflow.
 - Reward rides: **5% platform commission**; the driver may request the agreed **50% reward-ride earnings payout** through the in-app workflow.
 - Reward tickets: one per completed trip; nine tickets unlock an eligible short ride.
 - Fares are fixed and non-negotiable. Preserve the approved fare bands and Saver/Standard/Priority matching rules.
