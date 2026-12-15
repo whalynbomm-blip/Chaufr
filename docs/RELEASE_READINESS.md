@@ -79,7 +79,7 @@ The public Nominatim certificate-pinning review item remains open. Do not add a 
 - PR #2 remains draft, open and unmerged.
 - Do not merge, deploy, apply staging migrations, or activate live payments without the owner's explicit approval.
 - SOS is not an emergency dispatch service.
-- Preserve approved Chaufr commercial rules: R30 daily driver activation, no ordinary-trip percentage commission, 5% reward-ride commission, and 50% of reward-ride platform commission paid to the driver.
+- Preserve approved Chaufr commercial rules: R30 daily driver activation, 12% standard trip commission, 5% reward-ride commission, and 50% of reward-ride platform commission paid to the driver.
 
 ## Historical verification notes
 
