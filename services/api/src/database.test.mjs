@@ -24,7 +24,7 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
   });
 
   try {
-    // Seed permissive defaults first so migration 0036 must actively revoke
+    // Seed permissive defaults first so migrations 0036–0037 must actively revoke
     // them for existing objects and for future objects created by this role.
     await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT ALL ON TABLES TO PUBLIC`);
     await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT ALL ON SEQUENCES TO PUBLIC`);
@@ -53,6 +53,7 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       "0034_lock_down_rate_limit_bucket_privileges.sql",
       "0035_revoke_client_sequence_and_function_access.sql",
       "0036_harden_active_schema_client_privileges.sql",
+      "0037_revoke_global_client_default_privileges.sql",
     ]) {
       assert.ok(first.includes(migration), `expected migration ${migration}`);
     }
