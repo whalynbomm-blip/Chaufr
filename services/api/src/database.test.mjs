@@ -91,7 +91,7 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
        JOIN pg_namespace n ON n.oid = c.relnamespace
        JOIN pg_roles r ON r.rolname IN ('anon', 'authenticated')
        CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault(
-         CASE WHEN c.relkind = 'S' THEN 'S' ELSE 'r' END, c.relowner
+         CASE WHEN c.relkind = 'S' THEN 'S'::\"char\" ELSE 'r'::\"char\" END, c.relowner
        ))) acl
        WHERE n.nspname = $1 AND c.relkind IN ('r', 'p', 'S')
          AND acl.grantee = r.oid
