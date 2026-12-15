@@ -31,7 +31,7 @@ Standard uses multiplier 1.00, Comfort 1.15 and XL 1.30 by default. The fare is 
 
 ## Commission and driver earnings
 
-Ordinary trips have no percentage platform commission: the R30 daily driver activation fee is the standard platform charge. Reward rides follow a separate approved rule: 5% platform commission is calculated against the ordinary fare basis, and the driver may request 50% of that platform commission after completing the reward ride. Driver-facing responses show expected/actual driver earnings, never platform commission or aggregate company revenue. Payment collection and driver payout settlement are not yet connected.
+The initial 12% platform commission is included in the passenger's displayed fare, not added as a surprise surcharge. Driver expected earnings are the remaining 88%; the platform commission is 12% of the passenger fare. The amount is stored with the trip but is marked earned only when the assigned driver completes the trip. Driver-facing responses show expected/actual driver earnings, never platform commission or aggregate company revenue. Payment collection and driver payout settlement are not yet connected.
 
 ## Fare acceptance
 
