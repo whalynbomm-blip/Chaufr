@@ -44,6 +44,20 @@ jobs:
       - name: Install API dependencies
         working-directory: services/api
         run: npm install --no-audit --no-fund
+      - name: Create Supabase client roles for ACL integration tests
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+              CREATE ROLE anon NOLOGIN;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+              CREATE ROLE authenticated NOLOGIN;
+            END IF;
+          END
+          $;
+          SQL
       - name: Run API unit and PostgreSQL integration tests
         working-directory: services/api
         run: npm test
