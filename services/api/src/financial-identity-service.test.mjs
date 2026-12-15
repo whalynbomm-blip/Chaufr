@@ -744,3 +744,17 @@ test("verification uploads reject unapproved ID, address and criminal-history da
     }), /Unsupported document type/);
   }
 });
+
+test("bank confirmation uploads stay disabled until the payment gateway is activated", async () => {
+  const service = createDriverVerificationService({
+    connect: async () => { throw new Error("Database must not be touched while payment uploads are disabled"); },
+  }, {
+    encryptionKey: Buffer.alloc(32, 1).toString("base64"),
+    paymentsEnabled: false,
+  });
+  await assert.rejects(() => service.upload({ id: "driver-bank-privacy-test", role: "driver" }, {
+    documentType: "bank_confirmation",
+    mimeType: "application/pdf",
+    base64: Buffer.from("%PDF-1.7 bank confirmation").toString("base64"),
+  }), /Bank confirmation uploads are disabled/);
+});
