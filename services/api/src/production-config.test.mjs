@@ -45,6 +45,13 @@ test("production startup fails closed when a core secret is missing", () => {
   assert.throws(() => validateProductionEnvironment(env), /DOCUMENT_ENCRYPTION_KEY/);
 });
 
+test("production startup rejects a weak fare quote signing secret", () => {
+  assert.throws(
+    () => validateProductionEnvironment({ ...valid, FARE_QUOTE_SIGNING_SECRET: "short" }),
+    /FARE_QUOTE_SIGNING_SECRET must contain at least 32 bytes/,
+  );
+});
+
 test("production startup rejects malformed document encryption keys", () => {
   assert.throws(() => validateProductionEnvironment({ ...valid, DOCUMENT_ENCRYPTION_KEY: "short" }), /DOCUMENT_ENCRYPTION_KEY/);
 });
