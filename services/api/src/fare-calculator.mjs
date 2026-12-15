@@ -3,8 +3,8 @@
  *
  * Schedule mode prices the passenger's fixed fare from the configured journey
  * duration bands, traffic adjustment, vehicle class and a server-side
- * distance/fuel/operating-cost floor. Ordinary trips default to zero percentage
- * commission; reward rides use a separate approved commission rule.
+ * distance/fuel/operating-cost floor. The 12% platform commission is included
+ * in the displayed passenger fare and deducted from that fare.
  *
  * Legacy mode remains available for older test/configuration callers until
  * their fare rules are migrated.
