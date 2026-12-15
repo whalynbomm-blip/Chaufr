@@ -547,6 +547,7 @@ export function createDriverVerificationService(pool, { encryptionKey = process.
       const expiryDate = input.expiryDate == null || input.expiryDate === "" ? null : String(input.expiryDate);
       const parsedExpiryDate = expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ? new Date(expiryDate + "T00:00:00.000Z") : null;
       const validExpiryDate = parsedExpiryDate && !Number.isNaN(parsedExpiryDate.getTime()) && parsedExpiryDate.toISOString().slice(0, 10) === expiryDate;
+      if (expiryDate && !validExpiryDate) throw new AuthError("Enter a valid calendar expiry date");
       if (expiryRequired.has(input.documentType) && !validExpiryDate) {
         throw new AuthError("Enter the expiry date for this document");
       }
@@ -566,24 +567,40 @@ export function createDriverVerificationService(pool, { encryptionKey = process.
       const cipher = createCipheriv("aes-256-gcm", key, iv);
       const encrypted = Buffer.concat([cipher.update(bytes), cipher.final()]);
       const tag = cipher.getAuthTag();
-      const result = await pool.query(
-        "INSERT INTO driver_verification_documents(driver_user_id,document_type,file_name,mime_type,file_size,encrypted_content,encryption_iv,encryption_tag,expiry_date) " +
-        "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,document_type,file_name,mime_type,file_size,status,expiry_date,created_at",
-        [driver.id,input.documentType,fileName,input.mimeType,bytes.length,encrypted,iv,tag,expiryDate],
-      );
-      if (["drivers_licence","driver_selfie","south_african_id","passport","saps_criminal_record","pending_investigation_declaration","vehicle_registration","vehicle_roadworthy","vehicle_operating_licence"].includes(input.documentType)) {
-        await pool.query("UPDATE driver_profiles SET verification_status='in_review' WHERE user_id=$1 AND verification_status<>'suspended'", [driver.id]);
-        await pool.query("UPDATE driver_presence SET is_online=false,updated_at=now() WHERE driver_user_id=$1", [driver.id]);
-      }
-      if (input.documentType === "bank_confirmation") {
-        // A newly uploaded bank proof invalidates the previous confirmation until
-        // the newest document has been reviewed.
-        await pool.query(
-          "UPDATE driver_payout_accounts SET status='pending',verified_at=NULL,updated_at=now() WHERE driver_user_id=$1",
+      const requiresReapproval = ["drivers_licence","driver_selfie","south_african_id","passport","saps_criminal_record","pending_investigation_declaration","vehicle_registration","vehicle_roadworthy","vehicle_operating_licence"].includes(input.documentType);
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        // Use the same profile lock as owner review so a concurrent approval
+        // cannot overwrite a new upload's in_review/offline state.
+        const profile = await client.query(
+          "SELECT user_id FROM driver_profiles WHERE user_id=$1 FOR UPDATE",
           [driver.id],
         );
+        if (!profile.rowCount) throw new AuthError("Driver profile not found", 404);
+        const result = await client.query(
+          "INSERT INTO driver_verification_documents(driver_user_id,document_type,file_name,mime_type,file_size,encrypted_content,encryption_iv,encryption_tag,expiry_date) " +
+          "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,document_type,file_name,mime_type,file_size,status,expiry_date,created_at",
+          [driver.id,input.documentType,fileName,input.mimeType,bytes.length,encrypted,iv,tag,expiryDate],
+        );
+        if (requiresReapproval) {
+          await client.query("UPDATE driver_profiles SET verification_status='in_review' WHERE user_id=$1 AND verification_status<>'suspended'", [driver.id]);
+          await client.query("UPDATE driver_presence SET is_online=false,updated_at=now() WHERE driver_user_id=$1", [driver.id]);
+        }
+        if (input.documentType === "bank_confirmation") {
+          await client.query(
+            "UPDATE driver_payout_accounts SET status='pending',verified_at=NULL,updated_at=now() WHERE driver_user_id=$1",
+            [driver.id],
+          );
+        }
+        await client.query("COMMIT");
+        return { document: result.rows[0] };
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch {}
+        throw error;
+      } finally {
+        client.release();
       }
-      return { document: result.rows[0] };
     },
     async listForDriver(driver) {
       if (driver?.role !== "driver") throw new AuthError("Driver account required", 403);
