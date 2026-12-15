@@ -542,7 +542,8 @@ export function createDriverVerificationService(pool, { encryptionKey = process.
     async upload(driver, input = {}) {
       if (driver?.role !== "driver") throw new AuthError("Driver account required", 403);
       configured();
-      const allowed = new Set(["drivers_licence","driver_selfie","south_african_id","passport","proof_of_address","saps_criminal_record","pending_investigation_declaration","vehicle_registration","vehicle_roadworthy","vehicle_operating_licence","bank_confirmation"]);
+      // Collect only the approved initial checklist; defer ID/address/criminal-history data until legal basis and retention are signed off.
+      const allowed = new Set(["drivers_licence","driver_selfie","vehicle_registration","vehicle_roadworthy","vehicle_operating_licence","bank_confirmation"]);
       const expiryRequired = new Set(["vehicle_roadworthy","vehicle_operating_licence"]);
       const expiryDate = input.expiryDate == null || input.expiryDate === "" ? null : String(input.expiryDate);
       const parsedExpiryDate = expiryDate && /^\d{4}-\d{2}-\d{2}$/.test(expiryDate) ? new Date(expiryDate + "T00:00:00.000Z") : null;
@@ -567,7 +568,7 @@ export function createDriverVerificationService(pool, { encryptionKey = process.
       const cipher = createCipheriv("aes-256-gcm", key, iv);
       const encrypted = Buffer.concat([cipher.update(bytes), cipher.final()]);
       const tag = cipher.getAuthTag();
-      const requiresReapproval = ["drivers_licence","driver_selfie","south_african_id","passport","saps_criminal_record","pending_investigation_declaration","vehicle_registration","vehicle_roadworthy","vehicle_operating_licence"].includes(input.documentType);
+      const requiresReapproval = ["drivers_licence","driver_selfie","vehicle_registration","vehicle_roadworthy","vehicle_operating_licence"].includes(input.documentType);
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
