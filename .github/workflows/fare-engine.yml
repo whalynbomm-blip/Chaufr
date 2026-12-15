@@ -45,9 +45,13 @@ jobs:
         working-directory: services/api
         run: npm install --no-audit --no-fund
       - name: Create Supabase client roles for ACL integration tests
+        shell: bash
         run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN"
+          for role in anon authenticated; do
+            if ! psql "$DATABASE_URL" -tAc "SELECT 1 FROM pg_roles WHERE rolname = '$role'" | grep -q 1; then
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE $role NOLOGIN"
+            fi
+          done
       - name: Run API unit and PostgreSQL integration tests
         working-directory: services/api
         run: npm test
