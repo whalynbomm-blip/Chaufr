@@ -52,13 +52,9 @@ jobs:
       - name: Install API dependencies
         run: npm install --no-audit --no-fund
       - name: Create Supabase client roles for ACL integration tests
-        shell: bash
         run: |
-          for role in anon authenticated; do
-            if ! psql "$DATABASE_URL" -tAc "SELECT 1 FROM pg_roles WHERE rolname = '$role'" | grep -q 1; then
-              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE $role NOLOGIN"
-            fi
-          done
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN"
       - name: Syntax-check owner bootstrap script
         run: node --check scripts/bootstrap-owner.mjs
       - name: Run API tests
