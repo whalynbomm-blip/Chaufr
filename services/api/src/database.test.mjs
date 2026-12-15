@@ -77,6 +77,50 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
     );
     assert.equal(coreTableRls.rows[0]?.rls_enabled, true, "core user data must have RLS enabled");
 
+    const allTablesRls = await pool.query(
+      `SELECT c.relname FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity`,
+      [schema],
+    );
+    assert.deepEqual(allTablesRls.rows, [], "every application table must have RLS enabled");
+
+    const clientObjectPrivileges = await pool.query(
+      `SELECT r.rolname, c.relname, c.relkind, acl.privilege_type
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       JOIN pg_roles r ON r.rolname IN ('anon', 'authenticated')
+       CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault(
+         CASE WHEN c.relkind = 'S' THEN 'S' ELSE 'r' END, c.relowner
+       ))) acl
+       WHERE n.nspname = $1 AND c.relkind IN ('r', 'p', 'S')
+         AND acl.grantee = r.oid
+       ORDER BY r.rolname, c.relname, acl.privilege_type`,
+      [schema],
+    );
+    assert.deepEqual(
+      clientObjectPrivileges.rows,
+      [],
+      "Supabase anon/authenticated roles must not have direct table or sequence privileges",
+    );
+
+    const clientFunctionPrivileges = await pool.query(
+      `SELECT r.rolname, p.proname
+       FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+       JOIN pg_roles r ON r.rolname IN ('anon', 'authenticated')
+       CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+       WHERE n.nspname = $1 AND acl.grantee = r.oid
+         AND acl.privilege_type = 'EXECUTE'
+       ORDER BY r.rolname, p.proname`,
+      [schema],
+    );
+    assert.deepEqual(
+      clientFunctionPrivileges.rows,
+      [],
+      "Supabase anon/authenticated roles must not execute application-schema functions",
+    );
+
     const clientRoleAcl = await pool.query(
       `SELECT r.rolname, EXISTS (
          SELECT 1
