@@ -62,6 +62,7 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       "0036_harden_active_schema_client_privileges.sql",
       "0037_revoke_global_client_default_privileges.sql",
       "0038_zero_standard_trip_commission.sql",
+      "0039_revoke_client_schema_create_privileges.sql",
     ]) {
       assert.ok(first.includes(migration), `expected migration ${migration}`);
     }
