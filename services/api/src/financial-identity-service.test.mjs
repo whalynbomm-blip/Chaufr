@@ -683,9 +683,12 @@ test("owner document review locks the driver profile before applying approval", 
   const profileLock = calls.findIndex((call) => call.query.includes("SELECT user_id FROM driver_profiles"));
   const documentUpdate = calls.findIndex((call) => call.query.includes("UPDATE driver_verification_documents SET status"));
   const latestEvidence = calls.findIndex((call) => call.query.includes("SELECT (SELECT status FROM driver_verification_documents"));
+  const verificationUpdate = calls.find(call => call.query.includes("SET verification_status='verified'"));
   assert.ok(profileLock > 0);
   assert.ok(documentUpdate > profileLock);
   assert.ok(latestEvidence > documentUpdate);
+  assert.ok(verificationUpdate?.query.includes("verification_status<>'suspended'"),
+    "approving licence and selfie documents must not clear an owner suspension");
   assert.ok(calls.some((call) => call.query === "COMMIT"));
 });
 
