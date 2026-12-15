@@ -13,8 +13,8 @@ test("owner pricing service rejects driver and passenger roles", async () => {
   await assert.rejects(() => service.getOverview({ id: "passenger-1", role: "passenger" }), (error) => error.status === 403);
 });
 
-test("Chaufr ordinary trips default to no percentage commission", () => {
-  assert.equal(developmentFareConfig().platformCommissionRate, 0);
+test("Chaufr standard trip commission remains twelve percent", () => {
+  assert.equal(developmentFareConfig().platformCommissionRate, 0.12);
 });
 
 test("owner default pricing no longer contains the removed R85 duration band", () => {
