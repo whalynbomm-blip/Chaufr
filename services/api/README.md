@@ -71,7 +71,7 @@ Drivers can view their non-sensitive profile through `GET /v1/driver/profile` an
 
 ## Fare schedule and trip acceptance
 
-The central fare engine supports the owner's initial duration bands, traffic adjustments, vehicle multipliers and route-cost floor. Ordinary trips have no percentage commission; the R30 daily activation fee is the standard platform charge. Reward rides use their separate 5% platform commission and 50% driver-request payout rule. See `FARE-ENGINE.md` for the complete schedule and calculations. Client fare and traffic overrides are ignored.
+The central fare engine supports the owner's initial duration bands, traffic adjustments, vehicle multipliers, route-cost floor and 12% commission. See `FARE-ENGINE.md` for the complete schedule and calculations. The passenger-facing fare includes the commission; expected driver earnings are returned separately. Client fare and traffic overrides are ignored.
 
 Authenticated passengers can create a trip request with `POST /v1/trips`. The server calculates and stores the fare snapshot and a five-minute request expiry. Authenticated drivers can query `GET /v1/driver/trips/available` and accept through `POST /v1/driver/trips/:tripId/accept`. Acceptance is transactional, records the assigned driver/vehicle and locks the stored fare. Later fare-rule changes do not recalculate an accepted trip.
 
