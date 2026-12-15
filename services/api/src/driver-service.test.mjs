@@ -203,7 +203,7 @@ test("driver activation gates access and accepted trips retain a locked fare", {
     assert.equal(accepted.status, "accepted");
     assert.equal(accepted.fareLocked, true);
     assert.equal(accepted.passengerFare, 40);
-    assert.equal(accepted.expectedDriverEarnings, 35.2);
+    assert.equal(accepted.expectedDriverEarnings, 40);
     assert.equal("platformCommission" in accepted, false);
     const acceptedPassengerStatus = await fetch(passengerStatusUrl, { headers: passengerHeader });
     const acceptedStatusBody = await acceptedPassengerStatus.json();
@@ -237,8 +237,8 @@ test("driver activation gates access and accepted trips retain a locked fare", {
     assert.equal(completedResponse.status, 200);
     const completed = await completedResponse.json();
     assert.equal(completed.status, "completed");
-    assert.equal(completed.commissionRecorded, true);
-    assert.equal(completed.driverEarnings, 35.2);
+    assert.equal(completed.commissionRecorded, false);
+    assert.equal(completed.driverEarnings, 40);
     assert.equal("platformCommission" in completed, false);
 
     const locked = await pool.query(
@@ -249,7 +249,7 @@ test("driver activation gates access and accepted trips retain a locked fare", {
     assert.equal(Number(locked.rows[0].quoted_total), 40);
     assert.equal(locked.rows[0].fare_snapshot.trafficLevel, "normal");
     assert.equal(locked.rows[0].fare_snapshot.passengerTotal, 40);
-    assert.ok(locked.rows[0].commission_earned_at);
+    assert.equal(locked.rows[0].commission_earned_at, null);
     assert.equal(locked.rows[0].status, "completed");
 
     const earnedRewardsResponse = await fetch(base + "/v1/passenger/rewards", { headers: passengerHeader });

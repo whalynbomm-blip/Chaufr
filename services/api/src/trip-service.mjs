@@ -918,7 +918,8 @@ export function createTripService(pool, fareConfig, routesService = null, pushSe
       try {
         await client.query("BEGIN");
         const result = await client.query(
-          "UPDATE trips SET status = 'completed', completed_at = now(), commission_earned_at = now() " +
+          "UPDATE trips SET status = 'completed', completed_at = now(), " +
+          "commission_earned_at = CASE WHEN platform_commission > 0 THEN now() ELSE NULL END " +
           "WHERE id = $1 AND driver_user_id = $2 AND status = 'in_progress' " +
           "RETURNING id, quoted_total, driver_earnings, completed_at, commission_earned_at",
           [tripId, driver.id],
