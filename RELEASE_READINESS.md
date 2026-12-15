@@ -76,7 +76,7 @@ Branch head at the time of this update: `df0b7b1fec59af1847f0f4ca829288aaa13d92a
 
 ### Reward-ride commission calculation corrected
 
-The reward-ride commission request now uses 50% of the trip's `platform_commission`, matching the approved rule that the driver receives half of platform earnings from reward rides. It no longer calculates the share from `driver_earnings`. A regression test verifies a platform commission of R12 produces a driver request of R6. This change affects only the reward-ride commission request calculation. Ordinary trips have no percentage commission; the R30 daily activation fee is the standard platform charge.
+The reward-ride commission request now uses 50% of the trip's `platform_commission`, matching the approved rule that the driver receives half of platform earnings from reward rides. It no longer calculates the share from `driver_earnings`. A regression test verifies a platform commission of R12 produces a driver request of R6. This change affects only the reward-ride commission request calculation; the standard 12% trip commission and other commercial rules are unchanged.
 
 ### Release gates unchanged
 
