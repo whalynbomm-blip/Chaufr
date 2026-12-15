@@ -723,3 +723,24 @@ test("reviewing an older bank confirmation cannot verify a newer pending bank pr
   await service.review({ id: "owner-1", role: "owner" }, "older-document", "approved");
   assert.equal(calls.some((call) => call.query.includes("UPDATE driver_payout_accounts SET status")), false);
 });
+
+test("verification uploads reject unapproved ID, address and criminal-history data types", async () => {
+  const service = createDriverVerificationService({
+    connect: async () => { throw new Error("Database must not be touched for a disallowed document type"); },
+  }, {
+    encryptionKey: Buffer.alloc(32, 1).toString("base64"),
+  });
+  for (const documentType of [
+    "south_african_id",
+    "passport",
+    "proof_of_address",
+    "saps_criminal_record",
+    "pending_investigation_declaration",
+  ]) {
+    await assert.rejects(() => service.upload({ id: "driver-privacy-test", role: "driver" }, {
+      documentType,
+      mimeType: "application/pdf",
+      base64: Buffer.from("%PDF-1.7 test document").toString("base64"),
+    }), /Unsupported document type/);
+  }
+});
