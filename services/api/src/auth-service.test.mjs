@@ -30,6 +30,9 @@ test("registration, login, session validation and logout work with PostgreSQL", 
     assert.equal(registered.user.email, "passenger@example.com");
     assert.equal(registered.user.role, "passenger");
     assert.match(registered.accessToken, /^chf_/);
+    const sessionLifetimeMs = Date.parse(registered.expiresAt) - Date.now();
+    assert.ok(sessionLifetimeMs > 6 * 24 * 60 * 60 * 1000);
+    assert.ok(sessionLifetimeMs <= 7 * 24 * 60 * 60 * 1000);
     assert.equal(await auth.authenticate(registered.accessToken) !== null, true);
 
     const loggedIn = await auth.login({
@@ -38,10 +41,31 @@ test("registration, login, session validation and logout work with PostgreSQL", 
     });
     assert.equal(loggedIn.user.id, registered.user.id);
     assert.equal(await auth.authenticate(loggedIn.accessToken) !== null, true);
+    const sessions = await auth.listSessions(registered.user.id, loggedIn.accessToken);
+    assert.equal(sessions.sessions.length, 2);
+    assert.equal(sessions.sessions.filter((session) => session.is_current).length, 1);
+    const oldSession = sessions.sessions.find((session) => !session.is_current);
+    assert.equal(await auth.revokeSession(registered.user.id, oldSession.id, loggedIn.accessToken), true);
+    assert.equal(await auth.authenticate(registered.accessToken), null);
+    assert.equal(await auth.revokeSession(registered.user.id, sessions.sessions.find((session) => session.is_current).id, loggedIn.accessToken), false);
+    const replacementSession = await auth.login({
+      identifier: "passenger@example.com",
+      password: "a-long-test-password-123",
+    });
+    const revokedOthers = await auth.revokeOtherSessions(registered.user.id, replacementSession.accessToken);
+    assert.equal(revokedOthers.revokedCount, 1);
+    assert.equal(await auth.authenticate(loggedIn.accessToken), null);
+    assert.equal(await auth.authenticate(replacementSession.accessToken) !== null, true);
+
+
 
     await assert.rejects(
       () => auth.login({ identifier: "passenger@example.com", password: "wrong-password" }),
       (error) => error instanceof AuthError && error.status === 401,
+    );
+    await assert.rejects(
+      () => auth.login({ identifier: "x".repeat(255), password: "a-long-test-password-123" }),
+      (error) => error instanceof AuthError && error.status === 400,
     );
     await assert.rejects(
       () => auth.register({
@@ -75,7 +99,7 @@ test("registration, login, session validation and logout work with PostgreSQL", 
     const base = `http://127.0.0.1:${server.address().port}`;
     try {
       const me = await fetch(`${base}/v1/auth/me`, {
-        headers: { authorization: `Bearer ${loggedIn.accessToken}` },
+        headers: { authorization: `Bearer ${replacementSession.accessToken}` },
       });
       assert.equal(me.status, 200);
       assert.equal((await me.json()).user.id, registered.user.id);
@@ -90,6 +114,53 @@ test("registration, login, session validation and logout work with PostgreSQL", 
         }),
       });
       assert.equal(createdOverHttp.status, 201);
+      const secondLogin = await fetch(`${base}/v1/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ identifier: "passenger@example.com", password: "a-long-test-password-123" }),
+      });
+      assert.equal(secondLogin.status, 200);
+      const secondAccount = await secondLogin.json();
+      // The strict login ceiling follows a hashed account identifier rather
+      // than only the proxy socket address, so unrelated users can share NAT.
+      for (let attempt = 0; attempt < 9; attempt += 1) {
+        const limitedAttempt = await fetch(`${base}/v1/auth/login`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ identifier: "passenger@example.com", password: "wrong-password" }),
+        });
+        assert.equal(limitedAttempt.status, 401);
+      }
+      const blockedAttempt = await fetch(`${base}/v1/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ identifier: "passenger@example.com", password: "wrong-password" }),
+      });
+      assert.equal(blockedAttempt.status, 429);
+      const unrelatedLogin = await fetch(`${base}/v1/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ identifier: "http@example.com", password: "http-test-password-123" }),
+      });
+      assert.equal(unrelatedLogin.status, 200);
+      const sessionList = await fetch(`${base}/v1/auth/sessions`, {
+        headers: { authorization: `Bearer ${replacementSession.accessToken}` },
+      });
+      assert.equal(sessionList.status, 200);
+      const listedSessions = await sessionList.json();
+      assert.equal(listedSessions.sessions.length, 2);
+      const secondSessionRecord = listedSessions.sessions.find((session) => session.is_current === false);
+      assert.ok(secondSessionRecord);
+      const sessionDelete = await fetch(`${base}/v1/auth/sessions/${secondSessionRecord.id}`, {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${replacementSession.accessToken}` },
+      });
+      assert.equal(sessionDelete.status, 200);
+      const secondSessionMe = await fetch(`${base}/v1/auth/me`, {
+        headers: { authorization: `Bearer ${secondAccount.accessToken}` },
+      });
+      assert.equal(secondSessionMe.status, 401);
+
 
       const logoutResponse = await fetch(`${base}/v1/auth/logout`, {
         method: "POST",

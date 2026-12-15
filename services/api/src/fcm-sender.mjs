@@ -1,6 +1,7 @@
 import { createSign } from "node:crypto";
 
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const GOOGLE_OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 export function createFcmSender({ credentialsJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON, fetchImpl = fetch, now = () => Date.now() } = {}) {
   let credentials = null;
@@ -20,7 +21,7 @@ export function createFcmSender({ credentialsJson = process.env.FIREBASE_SERVICE
     const claims = encode({
       iss: credentials.client_email,
       scope: "https://www.googleapis.com/auth/firebase.messaging",
-      aud: credentials.token_uri || "https://oauth2.googleapis.com/token",
+      aud: GOOGLE_OAUTH_TOKEN_URL,
       iat: issuedAt,
       exp: issuedAt + 3600,
     });
@@ -29,13 +30,14 @@ export function createFcmSender({ credentialsJson = process.env.FIREBASE_SERVICE
     signer.update(unsigned);
     signer.end();
     const assertion = unsigned + "." + signer.sign(credentials.private_key, "base64url");
-    const response = await fetchImpl(credentials.token_uri || "https://oauth2.googleapis.com/token", {
+    const response = await fetchImpl(GOOGLE_OAUTH_TOKEN_URL, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
         assertion,
       }),
+      signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) throw new Error("Firebase OAuth token request failed");
     const result = await response.json();
@@ -51,8 +53,8 @@ export function createFcmSender({ credentialsJson = process.env.FIREBASE_SERVICE
     async sendToTokens(tokens, message) {
       if (!this.isConfigured()) return { sent: 0, skipped: true, reason: "firebase_not_configured" };
       const bearer = await accessToken();
-      let sent = 0;
-      const invalidTokens = [];
+      let sent = 0, failed = 0;
+      const invalidTokens = [], failures = [];
       for (const token of [...new Set(tokens)].slice(0, 500)) {
         const response = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${credentials.project_id}/messages:send`, {
           method: "POST",
@@ -68,16 +70,17 @@ export function createFcmSender({ credentialsJson = process.env.FIREBASE_SERVICE
               android: { priority: "HIGH" },
             },
           }),
+          signal: AbortSignal.timeout(12_000),
         });
         if (response.ok) sent += 1;
         else {
           const error = await response.json().catch(() => ({}));
-          if (["UNREGISTERED"].includes(error.error?.details?.find((item) => item.errorCode)?.errorCode)) {
-            invalidTokens.push(token);
-          }
+          const code=error.error?.details?.find((item)=>item.errorCode)?.errorCode;
+          if (code==="UNREGISTERED" || response.status===404) invalidTokens.push(token);
+          else { failed+=1; failures.push({status:response.status,code:error.error?.status??"UNKNOWN"}); }
         }
       }
-      return { sent, invalidTokens };
+      return { sent, failed, invalidTokens, failures };
     },
   };
 }

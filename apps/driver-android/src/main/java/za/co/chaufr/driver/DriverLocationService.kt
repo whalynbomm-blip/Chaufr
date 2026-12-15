@@ -61,11 +61,28 @@ class DriverLocationService : Service(), LocationListener {
                 android.content.pm.PackageManager.PERMISSION_GRANTED ||
                 checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
-                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 15_000L, 20f, this, Looper.getMainLooper())
+                val hasFine = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (hasFine) {
+                    try {
+                        locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 10_000L, 10f, this, Looper.getMainLooper())
+                    } catch (_: IllegalArgumentException) {
+                        // GPS may be unavailable indoors; network provider remains active.
+                    }
                 }
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 30_000L, 40f, this, Looper.getMainLooper())
+                try {
+                    locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 20_000L, 25f, this, Looper.getMainLooper())
+                } catch (_: IllegalArgumentException) {
+                    // Some devices do not expose a network location provider.
+                }
+                // Publish a cached fix immediately so a newly-online driver is not invisible
+                // while waiting for the first fresh GPS callback.
+                val cachedFix = try {
+                    if (hasFine) locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                        ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                    else locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                } catch (_: Exception) { null }
+                cachedFix?.let { onLocationChanged(it) }
             } else {
                 stopSelf()
             }
@@ -86,6 +103,12 @@ class DriverLocationService : Service(), LocationListener {
 
     override fun onLocationChanged(location: Location) {
         val now = System.currentTimeMillis()
+        // Cached provider fixes can be returned immediately on startup. Never let an
+        // old/future-dated fix refresh server presence or make this driver dispatchable.
+        val fixAgeMillis = now - location.time
+        if (location.time <= 0L || fixAgeMillis > 60_000L || fixAgeMillis < -30_000L) return
+        if (!location.latitude.isFinite() || location.latitude !in -90.0..90.0 ||
+            !location.longitude.isFinite() || location.longitude !in -180.0..180.0) return
         if (now - lastSentAt < 10_000L) return
         lastSentAt = now
         val token = SecureTokenStore.load(this) ?: return
@@ -109,7 +132,7 @@ class DriverLocationService : Service(), LocationListener {
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle("Chaufr location sharing is active")
-            .setContentText("Your location is shared with Chaufr while you are online.")
+            .setContentText("Location sharing is active. Allow background location and unrestricted battery use for reliable updates.")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
