@@ -2,10 +2,10 @@
 # The API runs on Render Free; PostgreSQL is supplied by the owner's Supabase Free project.
 services:
   - type: web
-    name: chaufr-api-staging
+    name: Chaufr
     runtime: docker
     plan: free
-    region: frankfurt
+    region: oregon
     rootDir: ./services/api
     dockerfilePath: ./Dockerfile
     dockerContext: .
