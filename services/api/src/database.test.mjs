@@ -24,6 +24,20 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
   });
 
   try {
+    // Seed permissive defaults first so migration 0036 must actively revoke
+    // them for existing objects and for future objects created by this role.
+    await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT ALL ON TABLES TO PUBLIC`);
+    await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT ALL ON SEQUENCES TO PUBLIC`);
+    await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT EXECUTE ON FUNCTIONS TO PUBLIC`);
+    for (const role of ["anon", "authenticated"]) {
+      const roleExists = await pool.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [role]);
+      if (roleExists.rowCount) {
+        await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT ALL ON TABLES TO ${role}`);
+        await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT ALL ON SEQUENCES TO ${role}`);
+        await pool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA "${schema}" GRANT EXECUTE ON FUNCTIONS TO ${role}`);
+      }
+    }
+
     const first = await applyMigrations(pool);
     const second = await applyMigrations(pool);
     assert.deepEqual(second, first);
@@ -120,6 +134,46 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       [],
       "Supabase anon/authenticated roles must not execute application-schema functions",
     );
+
+    const publicTableAcl = await pool.query(
+      `SELECT c.relname, acl.privilege_type
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) acl
+       WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND acl.grantee = 0
+       ORDER BY c.relname, acl.privilege_type`,
+      [schema],
+    );
+    assert.deepEqual(publicTableAcl.rows, [], "PUBLIC must not have direct access to any application table");
+
+    await pool.query("CREATE TABLE future_acl_probe (id BIGSERIAL PRIMARY KEY)");
+    await pool.query("CREATE FUNCTION future_acl_probe_fn() RETURNS integer LANGUAGE SQL AS 'SELECT 1'");
+    const futureRelationAcl = await pool.query(
+      `SELECT c.relname, acl.grantee, acl.privilege_type
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       CROSS JOIN LATERAL aclexplode(COALESCE(
+         c.relacl,
+         acldefault(CASE WHEN c.relkind = 'S' THEN 'S'::"char" ELSE 'r'::"char" END, c.relowner)
+       )) acl
+       WHERE n.nspname = $1 AND c.relname IN ('future_acl_probe', 'future_acl_probe_id_seq')
+         AND (acl.grantee = 0 OR acl.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('anon', 'authenticated')))
+       ORDER BY c.relname, acl.grantee, acl.privilege_type`,
+      [schema],
+    );
+    assert.deepEqual(futureRelationAcl.rows, [], "future tables and sequences must inherit client/PUBLIC privilege revocations");
+
+    const futureFunctionAcl = await pool.query(
+      `SELECT p.proname, acl.grantee, acl.privilege_type
+       FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+       CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+       WHERE n.nspname = $1 AND p.proname = 'future_acl_probe_fn'
+         AND (acl.grantee = 0 OR acl.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('anon', 'authenticated')))
+       ORDER BY p.proname, acl.grantee, acl.privilege_type`,
+      [schema],
+    );
+    assert.deepEqual(futureFunctionAcl.rows, [], "future functions must inherit client/PUBLIC execute revocations");
 
     const clientRoleAcl = await pool.query(
       `SELECT r.rolname, EXISTS (
