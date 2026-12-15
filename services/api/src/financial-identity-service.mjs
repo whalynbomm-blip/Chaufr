@@ -535,7 +535,7 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
   return payment;
 }
 
-export function createDriverVerificationService(pool, { encryptionKey = process.env.DOCUMENT_ENCRYPTION_KEY } = {}) {
+export function createDriverVerificationService(pool, { encryptionKey = process.env.DOCUMENT_ENCRYPTION_KEY, paymentsEnabled = process.env.CHAUFR_PAYMENTS_ENABLED === "true" } = {}) {
   const key = Buffer.from(encryptionKey || "", "base64");
   const configured = () => { if (key.length !== 32) throw new AuthError("Document encryption is not configured", 503); };
   return {
@@ -554,6 +554,7 @@ export function createDriverVerificationService(pool, { encryptionKey = process.
       }
       const types = { "image/jpeg":"jpg", "image/png":"png", "application/pdf":"pdf" };
       if (!allowed.has(input.documentType) || !types[input.mimeType] || typeof input.base64 !== "string") throw new AuthError("Unsupported document type or format");
+      if (input.documentType === "bank_confirmation" && !paymentsEnabled) throw new AuthError("Bank confirmation uploads are disabled until Chaufr payments are activated", 403);
       const bytes = Buffer.from(input.base64, "base64");
       if (!bytes.length || bytes.length > 6 * 1024 * 1024 || bytes.toString("base64").replace(/=+$/,"") !== input.base64.replace(/=+$/,"")) throw new AuthError("Document must be a valid file no larger than 6 MB");
       const validSignature = input.mimeType === "image/jpeg" ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
