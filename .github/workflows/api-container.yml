@@ -51,6 +51,8 @@ jobs:
           cache-dependency-path: services/api/package.json
       - name: Install API dependencies
         run: npm install --no-audit --no-fund
+      - name: Audit production npm dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: Create Supabase client roles for ACL integration tests
         env:
           DATABASE_URL: ${{ env.DATABASE_URL }}
