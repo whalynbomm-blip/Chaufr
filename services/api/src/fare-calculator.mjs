@@ -103,7 +103,7 @@ function calculateScheduledFare(trip, fareConfig, consumption) {
     commissionRate: fareConfig.platformCommissionRate, settings: smartSettings,
   });
 
-  // Any configured ordinary-trip commission is deducted from the passenger fare; the default is zero.
+  // Standard trip commission is 12% of the passenger fare, not an extra surcharge on top.
   const platformCommission = roundMoney(passengerTotal * fareConfig.platformCommissionRate);
   const driverEarnings = roundMoney(passengerTotal - platformCommission);
 
