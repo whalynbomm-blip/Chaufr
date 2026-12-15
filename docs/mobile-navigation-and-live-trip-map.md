@@ -77,7 +77,7 @@ If location permission, network, map tiles, API or route data is unavailable, sh
 ## Non-negotiable compatibility rules
 
 - Preserve existing account, booking, matching, scheduled ride, recurring ride, trip, reward, safety, support, verification and earnings workflows.
-- Preserve the R30 daily driver activation fee, 12% standard commission, reward ride 5% platform commission and 50% driver reward-ride payout rule.
+- Preserve the R30 daily driver activation fee as the ordinary-trip platform charge with no ordinary-trip percentage commission; reward rides use 5% platform commission and 50% of that platform commission is payable to the driver on request.
 - Preserve all approved fare bands and Saver/Standard/Priority matching behavior.
 - Keep card checkout, refunds, bank payout and payment controls disabled until the final payment-provider stage and explicit production configuration.
 - Do not merge the existing draft pull request without the owner's approval.

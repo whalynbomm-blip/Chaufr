@@ -63,7 +63,7 @@ This document is a repeatable staging test plan. Use synthetic accounts, synthet
 
 ## Commercial rules regression checks
 - Daily driver activation fee remains R30 and is not refundable.
-- Standard trip commission remains 12%.
+- Ordinary trips have no percentage commission; the R30 daily activation fee is the platform charge.
 - Reward remains 9 tickets for one short-distance ride (5–20 minutes); reward trip commission 5%; driver receives 50% of earnings from the platform.
 - Fare bands and Saver/Standard/Priority dispatch matching behavior remain unchanged unless owner explicitly approves a documented change.
 - Payments stay disabled by default; do not test live transactions or payouts before the final payment stage.
