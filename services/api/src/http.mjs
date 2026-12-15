@@ -60,7 +60,7 @@ export const developmentFareConfig = () => ({
   perKmRate: Number(process.env.FARE_PER_KM ?? 1),
   perMinuteRate: Number(process.env.FARE_PER_MINUTE ?? 1),
   operatingCostPerKm: Number(process.env.FARE_OPERATING_PER_KM ?? 2),
-  platformCommissionRate: Number(process.env.FARE_COMMISSION_RATE ?? 0.12),
+  platformCommissionRate: Number(process.env.FARE_COMMISSION_RATE ?? 0.05),
   dailyActivationFee: Number(process.env.DAILY_ACTIVATION_FEE ?? 30),
   minimumFare: Number(process.env.FARE_MINIMUM ?? 20),
   fuelPricePerLitre: Number(process.env.FARE_FUEL_PRICE_PER_LITRE ?? 24.5),
