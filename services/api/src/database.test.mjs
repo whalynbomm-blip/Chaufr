@@ -126,6 +126,36 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       "Supabase anon/authenticated roles must not have direct table or sequence privileges",
     );
 
+    const effectiveClientObjectPrivileges = await pool.query(
+      `SELECT r.rolname, c.relname, c.relkind
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       JOIN pg_roles r ON r.rolname IN ('anon', 'authenticated')
+       WHERE n.nspname = $1 AND (
+         (c.relkind IN ('r', 'p', 'v', 'm', 'f') AND (
+           has_table_privilege(r.oid, c.oid, 'SELECT') OR
+           has_table_privilege(r.oid, c.oid, 'INSERT') OR
+           has_table_privilege(r.oid, c.oid, 'UPDATE') OR
+           has_table_privilege(r.oid, c.oid, 'DELETE') OR
+           has_table_privilege(r.oid, c.oid, 'TRUNCATE') OR
+           has_table_privilege(r.oid, c.oid, 'REFERENCES') OR
+           has_table_privilege(r.oid, c.oid, 'TRIGGER')
+         )) OR
+         (c.relkind = 'S' AND (
+           has_sequence_privilege(r.oid, c.oid, 'USAGE') OR
+           has_sequence_privilege(r.oid, c.oid, 'SELECT') OR
+           has_sequence_privilege(r.oid, c.oid, 'UPDATE')
+         ))
+       )
+       ORDER BY r.rolname, c.relname`,
+      [schema],
+    );
+    assert.deepEqual(
+      effectiveClientObjectPrivileges.rows,
+      [],
+      "Supabase client roles must have no effective table, view, foreign-table or sequence privileges",
+    );
+
     const clientFunctionPrivileges = await pool.query(
       `SELECT r.rolname, p.proname
        FROM pg_proc p
@@ -141,6 +171,21 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
       clientFunctionPrivileges.rows,
       [],
       "Supabase anon/authenticated roles must not execute application-schema functions",
+    );
+
+    const effectiveClientFunctionPrivileges = await pool.query(
+      `SELECT r.rolname, p.proname
+       FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+       JOIN pg_roles r ON r.rolname IN ('anon', 'authenticated')
+       WHERE n.nspname = $1 AND has_function_privilege(r.oid, p.oid, 'EXECUTE')
+       ORDER BY r.rolname, p.proname`,
+      [schema],
+    );
+    assert.deepEqual(
+      effectiveClientFunctionPrivileges.rows,
+      [],
+      "Supabase client roles must have no effective application-function execution privileges",
     );
 
     const publicTableAcl = await pool.query(
