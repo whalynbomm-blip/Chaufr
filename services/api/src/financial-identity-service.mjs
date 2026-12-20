@@ -442,6 +442,13 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
     async setPayoutAccount(driver, { accountNumber, accountHolderName, bankCode, bankName } = {}) {
       configured();
       if (driver?.role !== "driver") throw new AuthError("Driver account required", 403);
+      const verifiedContact = await pool.query(
+        "SELECT email_verified_at,phone_verified_at FROM users WHERE id=$1 AND status='active'",
+        [driver.id],
+      );
+      if (!verifiedContact.rowCount || (!verifiedContact.rows[0].email_verified_at && !verifiedContact.rows[0].phone_verified_at)) {
+        throw new AuthError("Verify your email address or phone number before adding or changing payout details", 403);
+      }
       if (!/^\d{6,20}$/.test(accountNumber ?? "") || !/^\d{2,12}$/.test(bankCode ?? "") ||
           typeof bankName !== "string" || bankName.length > 100 ||
           typeof accountHolderName !== "string" || accountHolderName.trim().length < 3 || accountHolderName.length > 100) {
