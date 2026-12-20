@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { calculateFare } from "./fare-calculator.mjs";
 import { AuthError, createAuthService } from "./auth-service.mjs";
+import { createAccountSecurityService } from "./account-security-service.mjs";
 import { createDriverService } from "./driver-service.mjs";
 import { createTripService } from "./trip-service.mjs";
 import { createOwnerService } from "./owner-service.mjs";
@@ -91,8 +92,10 @@ export const developmentFareConfig = () => ({
   },
 });
 
-export function createAppServer({ fareConfig = developmentFareConfig(), database = null, routesService = createOpenStreetMapRoutesService(), trustProxy = process.env.NODE_ENV === "production", geocodingFetch = globalThis.fetch, paystackServiceOverride = null } = {}) {
+export function createAppServer({ fareConfig = developmentFareConfig(), database = null, routesService = createOpenStreetMapRoutesService(), trustProxy = process.env.NODE_ENV === "production", geocodingFetch = globalThis.fetch, paystackServiceOverride = null, accountMessageSender = null } = {}) {
   const authService = database ? createAuthService(database) : null;
+  const accountSecurityService = database && process.env.ACCOUNT_SECURITY_TOKEN_SECRET
+    ? createAccountSecurityService(database, { deliver: accountMessageSender }) : null;
   const driverService = database ? createDriverService(database, undefined, fareConfig) : null;
   const ownerService = database ? createOwnerService(database, fareConfig) : null;
   const fcmSender = createFcmSender();
@@ -501,6 +504,29 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
       if (url.pathname.startsWith("/v1/auth/")) {
         if (!authService) {
           return json(response, 503, { error: "Account services are unavailable until the database is configured", requestId });
+        }
+        if (request.method === "POST" && url.pathname === "/v1/auth/verification/email/request") {
+          if (!accountSecurityService) return json(response,503,{error:"Account verification delivery is not configured",requestId});
+          const body=await readJson(request); await checkAuthRateLimit(request,"verify-email",body.identifier);
+          return json(response,202,await accountSecurityService.requestVerification(body.identifier,"verify_email"));
+        }
+        if (request.method === "POST" && url.pathname === "/v1/auth/verification/phone/request") {
+          if (!accountSecurityService) return json(response,503,{error:"Account verification delivery is not configured",requestId});
+          const body=await readJson(request); await checkAuthRateLimit(request,"verify-phone",body.identifier);
+          return json(response,202,await accountSecurityService.requestVerification(body.identifier,"verify_phone"));
+        }
+        if (request.method === "POST" && url.pathname === "/v1/auth/verification/confirm") {
+          if (!accountSecurityService) return json(response,503,{error:"Account verification is not configured",requestId});
+          const body=await readJson(request); return json(response,200,await accountSecurityService.consume(body.token,body.purpose));
+        }
+        if (request.method === "POST" && url.pathname === "/v1/auth/password-reset/request") {
+          if (!accountSecurityService) return json(response,503,{error:"Password recovery delivery is not configured",requestId});
+          const body=await readJson(request); await checkAuthRateLimit(request,"password-reset",body.identifier);
+          return json(response,202,await accountSecurityService.requestPasswordReset(body.identifier));
+        }
+        if (request.method === "POST" && url.pathname === "/v1/auth/password-reset/confirm") {
+          if (!accountSecurityService) return json(response,503,{error:"Password recovery is not configured",requestId});
+          const body=await readJson(request); return json(response,200,await accountSecurityService.resetPassword(body.token,body.password));
         }
         if (request.method === "POST" && url.pathname === "/v1/auth/register") {
           const body = await readJson(request);
