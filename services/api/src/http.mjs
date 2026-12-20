@@ -188,7 +188,7 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
           version: "0.3.0",
           endpoints: [
             "GET /health", "GET /v1", "POST /v1/fare-quotes", "POST /v1/routes/preview",
-            "POST /v1/auth/register", "POST /v1/auth/login",
+            "POST /v1/auth/register", "POST /v1/auth/login", "POST /v1/auth/verification/email/request", "POST /v1/auth/verification/phone/request", "POST /v1/auth/verification/confirm", "POST /v1/auth/password-reset/request", "POST /v1/auth/password-reset/confirm",
             "GET /v1/auth/me", "GET/DELETE /v1/auth/sessions", "DELETE /v1/auth/sessions/:sessionId", "POST /v1/auth/logout", "POST/DELETE /v1/push-devices",
             "GET /v1/driver/profile", "POST /v1/driver/vehicles", "PUT /v1/driver/presence", "GET/PUT /v1/driver/advantage-settings",
             "GET /v1/driver/activation", "GET /v1/driver/trips/current", "GET /v1/driver/trips/available",
@@ -517,7 +517,7 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
         }
         if (request.method === "POST" && url.pathname === "/v1/auth/verification/confirm") {
           if (!accountSecurityService) return json(response,503,{error:"Account verification is not configured",requestId});
-          const body=await readJson(request); return json(response,200,await accountSecurityService.consume(body.token,body.purpose));
+          const body=await readJson(request); await checkAuthRateLimit(request,"verify-confirm",body.token); return json(response,200,await accountSecurityService.consume(body.token,body.purpose));
         }
         if (request.method === "POST" && url.pathname === "/v1/auth/password-reset/request") {
           if (!accountSecurityService) return json(response,503,{error:"Password recovery delivery is not configured",requestId});
@@ -526,7 +526,7 @@ export function createAppServer({ fareConfig = developmentFareConfig(), database
         }
         if (request.method === "POST" && url.pathname === "/v1/auth/password-reset/confirm") {
           if (!accountSecurityService) return json(response,503,{error:"Password recovery is not configured",requestId});
-          const body=await readJson(request); return json(response,200,await accountSecurityService.resetPassword(body.token,body.password));
+          const body=await readJson(request); await checkAuthRateLimit(request,"password-reset-confirm",body.token); return json(response,200,await accountSecurityService.resetPassword(body.token,body.password));
         }
         if (request.method === "POST" && url.pathname === "/v1/auth/register") {
           const body = await readJson(request);
