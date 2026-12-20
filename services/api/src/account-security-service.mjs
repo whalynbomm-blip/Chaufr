@@ -97,7 +97,17 @@ export function createAccountSecurityService(pool, {
           "SELECT c.id,c.user_id,c.destination_hash,u.email,u.phone_e164 FROM account_security_challenges c JOIN users u ON u.id=c.user_id WHERE c.token_hash=$1 AND c.purpose=$2 AND c.consumed_at IS NULL AND c.expires_at>now() AND c.attempts<10 FOR UPDATE OF c",
           [digest(rawToken),purpose],
         );
-        if (!selected.rowCount) throw new AuthError("Invalid or expired security code",400);
+        if (!selected.rowCount) {
+          // Count a token presented for the wrong purpose too; repeated guesses
+          // against a known challenge permanently consume it after ten attempts.
+          await client.query(
+            "UPDATE account_security_challenges SET attempts=attempts+1, consumed_at=CASE WHEN attempts+1>=10 THEN now() ELSE consumed_at END " +
+            "WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>now() AND attempts<10",
+            [digest(rawToken)],
+          );
+          await client.query("COMMIT");
+          throw new AuthError("Invalid or expired security code",400);
+        }
         const challenge = selected.rows[0];
         const currentDestination = purpose === "verify_email" ? challenge.email : challenge.phone_e164;
         if (!currentDestination || digest(normalize(currentDestination)) !== challenge.destination_hash) {
@@ -127,7 +137,15 @@ export function createAccountSecurityService(pool, {
           "SELECT c.id,c.user_id,c.destination_hash,u.email,u.phone_e164,u.email_verified_at,u.phone_verified_at FROM account_security_challenges c JOIN users u ON u.id=c.user_id WHERE c.token_hash=$1 AND c.purpose='password_reset' AND c.consumed_at IS NULL AND c.expires_at>now() AND c.attempts<10 FOR UPDATE OF c",
           [digest(rawToken)],
         );
-        if (!selected.rowCount) throw new AuthError("Invalid or expired security code",400);
+        if (!selected.rowCount) {
+          await client.query(
+            "UPDATE account_security_challenges SET attempts=attempts+1, consumed_at=CASE WHEN attempts+1>=10 THEN now() ELSE consumed_at END " +
+            "WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>now() AND attempts<10",
+            [digest(rawToken)],
+          );
+          await client.query("COMMIT");
+          throw new AuthError("Invalid or expired security code",400);
+        }
         const challenge = selected.rows[0];
         const userId = challenge.user_id;
         const currentDestination = challenge.email_verified_at ? challenge.email : challenge.phone_verified_at ? challenge.phone_e164 : null;
