@@ -80,6 +80,15 @@ test("driver activation gates access and accepted trips retain a locked fare", {
 
     await pool.query("UPDATE driver_profiles SET verification_status = 'verified' WHERE user_id = $1", [account.user.id]);
     await pool.query("UPDATE vehicles SET status = 'approved' WHERE id = $1", [submitted.vehicle.id]);
+    for (const documentType of ["vehicle_roadworthy", "vehicle_operating_licence"]) {
+      await pool.query(
+        "INSERT INTO driver_verification_documents " +
+        "(driver_user_id, document_type, file_name, mime_type, file_size, encrypted_content, encryption_iv, encryption_tag, status, expiry_date) " +
+        "VALUES ($1, $2, $3, 'application/pdf', 128, $4, $5, $6, 'approved', CURRENT_DATE + INTERVAL '1 year')",
+        [account.user.id, documentType, documentType + ".pdf", Buffer.from("encrypted-document"),
+          Buffer.alloc(12, 1), Buffer.alloc(16, 2)],
+      );
+    }
 
     await assert.rejects(
       () => drivers.setPresence(account.user, { isOnline: true, latitude: -33.9, longitude: 18.4 }),
@@ -114,6 +123,21 @@ test("driver activation gates access and accepted trips retain a locked fare", {
     const activationResponse = await fetch(base + "/v1/driver/activation", { headers: authHeader });
     assert.equal(activationResponse.status, 200);
     assert.equal((await activationResponse.json()).isPaid, true);
+
+    await pool.query(
+      "UPDATE driver_verification_documents SET expiry_date = CURRENT_DATE - INTERVAL '1 day' " +
+      "WHERE driver_user_id = $1 AND document_type = 'vehicle_operating_licence'",
+      [account.user.id],
+    );
+    await assert.rejects(
+      () => drivers.setPresence(account.user, { isOnline: true, latitude: -33.9, longitude: 18.4 }),
+      (error) => error.status === 403 && /latest roadworthy and operating-licence/.test(error.message),
+    );
+    await pool.query(
+      "UPDATE driver_verification_documents SET expiry_date = CURRENT_DATE + INTERVAL '1 year' " +
+      "WHERE driver_user_id = $1 AND document_type = 'vehicle_operating_licence'",
+      [account.user.id],
+    );
 
     const online = await fetch(base + "/v1/driver/presence", {
       method: "PUT",
@@ -179,7 +203,7 @@ test("driver activation gates access and accepted trips retain a locked fare", {
     assert.equal(accepted.status, "accepted");
     assert.equal(accepted.fareLocked, true);
     assert.equal(accepted.passengerFare, 40);
-    assert.equal(accepted.expectedDriverEarnings, 35.2);
+    assert.equal(accepted.expectedDriverEarnings, 40);
     assert.equal("platformCommission" in accepted, false);
     const acceptedPassengerStatus = await fetch(passengerStatusUrl, { headers: passengerHeader });
     const acceptedStatusBody = await acceptedPassengerStatus.json();
@@ -213,8 +237,8 @@ test("driver activation gates access and accepted trips retain a locked fare", {
     assert.equal(completedResponse.status, 200);
     const completed = await completedResponse.json();
     assert.equal(completed.status, "completed");
-    assert.equal(completed.commissionRecorded, true);
-    assert.equal(completed.driverEarnings, 35.2);
+    assert.equal(completed.commissionRecorded, false);
+    assert.equal(completed.driverEarnings, 40);
     assert.equal("platformCommission" in completed, false);
 
     const locked = await pool.query(
@@ -225,7 +249,7 @@ test("driver activation gates access and accepted trips retain a locked fare", {
     assert.equal(Number(locked.rows[0].quoted_total), 40);
     assert.equal(locked.rows[0].fare_snapshot.trafficLevel, "normal");
     assert.equal(locked.rows[0].fare_snapshot.passengerTotal, 40);
-    assert.ok(locked.rows[0].commission_earned_at);
+    assert.equal(locked.rows[0].commission_earned_at, null);
     assert.equal(locked.rows[0].status, "completed");
 
     const earnedRewardsResponse = await fetch(base + "/v1/passenger/rewards", { headers: passengerHeader });
@@ -364,3 +388,56 @@ test("driver Advantage preferences validate and persist driver profit controls",
   await assert.rejects(() => service.updateAdvantageSettings(driver, { minimumNetPerTrip: -5 }), /minimumNetPerTrip/);
   await assert.rejects(() => service.updateAdvantageSettings({ id: "p", role: "passenger" }, {}), /Driver account required/);
 });
+
+test("changing a verified vehicle takes the driver offline and requires fresh review", async () => {
+  const calls = [];
+  const client = {
+    async query(sql) {
+      const query = String(sql); calls.push(query);
+      if (query.includes("SELECT verification_status FROM driver_profiles")) {
+        return { rowCount: 1, rows: [{ verification_status: "verified" }] };
+      }
+      if (query.includes("INSERT INTO vehicles")) return { rowCount: 1, rows: [{ id: "vehicle-1", status: "pending" }] };
+      if (query.includes("UPDATE driver_profiles")) return { rowCount: 1, rows: [{ verification_status: "in_review" }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() {},
+  };
+  const service = createDriverService({ connect: async () => client }, testKey);
+  const result = await service.submitVehicle({ id: "driver-1", role: "driver" }, {
+    category: "standard", make: "Toyota", model: "Corolla", registration: "CA 123-456",
+    licenceNumber: "123456789012", fuelConsumptionLitresPer100Km: 7.8,
+  });
+  assert.equal(result.verificationStatus, "in_review");
+  const profileUpdate = calls.findIndex(query => query.includes("UPDATE driver_profiles"));
+  const presenceUpdate = calls.findIndex(query => query.includes("UPDATE driver_presence SET is_online=false"));
+  assert.ok(profileUpdate > 0 && presenceUpdate > profileUpdate);
+  assert.ok(calls.includes("COMMIT"));
+});
+
+test("changing a vehicle never clears an owner-imposed driver suspension", async () => {
+  const calls = [];
+  const client = {
+    async query(sql) {
+      const query = String(sql); calls.push(query);
+      if (query.includes("SELECT verification_status FROM driver_profiles")) {
+        return { rowCount: 1, rows: [{ verification_status: "suspended" }] };
+      }
+      if (query.includes("INSERT INTO vehicles")) return { rowCount: 1, rows: [{ id: "vehicle-2", status: "pending" }] };
+      if (query.includes("UPDATE driver_profiles")) return { rowCount: 1, rows: [{ verification_status: "suspended" }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() {},
+  };
+  const service = createDriverService({ connect: async () => client }, testKey);
+  const result = await service.submitVehicle({ id: "driver-2", role: "driver" }, {
+    category: "standard", make: "Toyota", model: "Corolla", registration: "CA 123-456",
+    licenceNumber: "123456789012", fuelConsumptionLitresPer100Km: 7.8,
+  });
+  assert.equal(result.verificationStatus, "suspended");
+  const update = calls.find(query => query.includes("UPDATE driver_profiles"));
+  assert.ok(update.includes("CASE WHEN verification_status='suspended' THEN 'suspended' ELSE 'in_review' END"));
+  assert.ok(calls.some(query => query.includes("UPDATE driver_presence SET is_online=false")));
+  assert.ok(calls.includes("COMMIT"));
+});
+

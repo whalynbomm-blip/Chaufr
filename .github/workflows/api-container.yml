@@ -1,0 +1,82 @@
+name: API tests and Docker image
+
+on:
+  push:
+    branches:
+      - main
+      - feature/mobile-backend-account-fare-fixes
+      - fix/audit-migration-safety
+      - fix/platform-wide-code-audit
+  pull_request:
+    branches:
+      - main
+      - feature/mobile-backend-account-fare-fixes
+      - fix/audit-migration-safety
+      - fix/platform-wide-code-audit
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-tests:
+    name: API unit and PostgreSQL integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: chaufr_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d chaufr_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/chaufr_test
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/api/package.json
+      - name: Install API dependencies
+        run: npm install --no-audit --no-fund
+      - name: Audit production npm dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Create Supabase client roles for ACL integration tests
+        env:
+          DATABASE_URL: ${{ env.DATABASE_URL }}
+        shell: bash
+        run: |
+          for role in anon authenticated; do
+            if ! psql "$DATABASE_URL" -tAc "SELECT 1 FROM pg_roles WHERE rolname = '$role'" | grep -q 1; then
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE $role NOLOGIN"
+            fi
+          done
+      - name: Syntax-check owner bootstrap script
+        run: node --check scripts/bootstrap-owner.mjs
+      - name: Run API tests
+        run: npm test
+
+  docker-build:
+    name: Build API container using Render paths
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Build the API image
+        run: docker build --file services/api/Dockerfile --tag chaufr-api:ci services/api

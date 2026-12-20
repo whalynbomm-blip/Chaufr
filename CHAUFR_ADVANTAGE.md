@@ -14,7 +14,7 @@ This is the active product direction for Chaufr passenger and driver apps.
 2. Remove/avoid any **fare-only race to the bottom** and any fare display that hides driver commission, pickup burden, or estimated net from the driver.
 3. Remove any **unsafe trade-off** in matching: unverified, unpaid-activation, unapproved vehicle, unavailable/busy driver, or explicitly safety-ineligible driver must never be offered a ride.
 4. Avoid duplicative/contradictory fare modes: use one server-side locked fare calculation and clearly named ride-choice modifiers; do not expose older legacy fare configuration as a second competing price system in production.
-5. Keep existing daily R30 activation + 12% standard-trip commission until owner explicitly changes it. Rewards-trip special rule remains 5% commission and driver requests 50% of eligible driver earnings via the in-app request workflow. Do not merge reward ride economics with standard rides.
+5. Ordinary trips use the R30 daily activation fee as the platform charge and have no percentage commission. Reward rides follow the separate approved rule: 5% platform commission, with the driver able to request 50% of that platform commission through the in-app workflow. Do not merge reward-ride economics with ordinary trips.
 6. Do not enable live tracking, sharing, SOS, or safety alerts without clear permissions, privacy controls, and appropriate notification behavior. Safety controls must not require a passenger to disclose contacts.
 
 ## Implementation phases

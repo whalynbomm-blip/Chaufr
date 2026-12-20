@@ -1,10 +1,16 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
 import { AuthError } from "./auth-service.mjs";
 import { offerTripToNextDriver } from "./dispatch-service.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIERS = new Set(["saver", "standard", "priority"]);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
+const trustedContactCodeHash=(contactId,code)=>{
+  const secret=process.env.SMS_VERIFICATION_SECRET;
+  if(!secret||secret.length<32) throw new AuthError("Trusted-contact verification secret is not configured",503);
+  return createHmac("sha256",secret).update(contactId+":"+code).digest("hex");
+};
+
 const member = (user) => {
   if (!user || !["passenger", "driver"].includes(user.role)) throw new AuthError("Passenger or driver account required", 403);
 };
@@ -12,9 +18,16 @@ const clean = (value, field, max = 160) => {
   if (typeof value !== "string" || value.trim().length < 2 || value.trim().length > max) throw new AuthError(field + " is invalid");
   return value.trim();
 };
-const validPoint = (point) => point && Number.isFinite(Number(point.latitude)) &&
-  Number(point.latitude) >= -90 && Number(point.latitude) <= 90 &&
-  Number.isFinite(Number(point.longitude)) && Number(point.longitude) >= -180 && Number(point.longitude) <= 180;
+const validCoordinate = (value, min, max) => {
+  // JSON clients may send numeric strings, but null, booleans and blank strings
+  // must not silently coerce to the valid coordinate 0.
+  if (typeof value !== "number" && !(typeof value === "string" && value.trim() !== "")) return false;
+  const coordinate = Number(value);
+  return Number.isFinite(coordinate) && coordinate >= min && coordinate <= max;
+};
+const validPoint = (point) => Boolean(point && typeof point === "object" && !Array.isArray(point) &&
+  validCoordinate(point.latitude, -90, 90) &&
+  validCoordinate(point.longitude, -180, 180));
 
 function schedulePayload(input, routesService) {
   if (!validPoint(input.origin) || !validPoint(input.destination)) throw new AuthError("Valid pickup and destination coordinates are required");
@@ -23,9 +36,6 @@ function schedulePayload(input, routesService) {
   const verified = routesService.verifyRouteQuote(input.routeQuoteToken, input.origin, input.destination, input.vehicleCategory);
   const redeemReward = input.redeemReward === true;
   if (redeemReward) throw new AuthError("Reward tickets can only be redeemed on an immediate ride request for now");
-  if (redeemReward && (verified.route.durationMinutes < 5 || verified.route.durationMinutes > 20)) {
-    throw new AuthError("A free ride reward can only be used on a journey lasting 5 to 20 minutes");
-  }
   return {
     pickupLabel: clean(input.pickupLabel, "Pickup"),
     destinationLabel: clean(input.destinationLabel, "Destination"),
@@ -48,13 +58,22 @@ function fareSnapshot(payload) {
     passengerTotal: fare.passengerTotal, driverEarnings: fare.breakdown.driverEarnings,
     platformCommission: fare.breakdown.platformCommission, breakdown: { ...fare.breakdown },
     rewardRedemption: payload.redeemReward, pickupLocation: payload.origin,
+    destinationLocation: payload.destination,
   };
 }
 
-export function createMobilityService(pool, routesService, pushService = null) {
+export function createMobilityService(pool, routesService, pushService = null, smsSender = null) {
   const notify = async (userId, title, body, data) => {
-    if (pushService && userId) {
-      try { await pushService.sendToUser(userId, { title, body, data }); } catch { /* notification failure must not block safety action */ }
+    if (!pushService || !userId) return false;
+    try {
+      const delivery = await pushService.sendToUser(userId, { title, body, data });
+      // The push service returns skipped=true when Firebase is unavailable or
+      // the passenger has no registered device. Those are not deliveries.
+      return delivery === true || delivery?.success === true || Number(delivery?.sent) > 0;
+    } catch {
+      // Notification delivery is best-effort for safety actions. Callers that
+      // need retries (such as scheduled reminders) can inspect this result.
+      return false;
     }
   };
   async function createTripFromPayload(client, passengerId, payload) {
@@ -70,7 +89,7 @@ export function createMobilityService(pool, routesService, pushService = null) {
     const result = await client.query(
       "INSERT INTO trips (passenger_user_id,status,pickup_label,destination_label,distance_km,duration_minutes,quoted_total,passenger_payable,driver_earnings,platform_commission,quote_inputs,quote_expires_at,traffic_level,fare_snapshot,commission_rate) " +
       "VALUES ($1,'requested',$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,now()+interval '5 minutes','normal',$11::jsonb,$12) RETURNING id",
-      [passengerId,payload.pickupLabel,payload.destinationLabel,snapshot.distanceKm,snapshot.durationMinutes,regularFare,payload.redeemReward?0:regularFare,earnings,commission,JSON.stringify(snapshot),JSON.stringify(snapshot),payload.redeemReward?0.05:0.12],
+      [passengerId,payload.pickupLabel,payload.destinationLabel,snapshot.distanceKm,snapshot.durationMinutes,regularFare,payload.redeemReward?0:regularFare,earnings,commission,JSON.stringify(snapshot),JSON.stringify(snapshot),regularFare > 0 ? Number((commission / regularFare).toFixed(8)) : 0],
     );
     return result.rows[0].id;
   }
@@ -98,11 +117,17 @@ export function createMobilityService(pool, routesService, pushService = null) {
       member(user);
       if (user.role !== "passenger") throw new AuthError("Passenger account required", 403);
       const payload = schedulePayload(input, routesService);
+      if (input.weekdays != null && !Array.isArray(input.weekdays)) throw new AuthError("Select weekdays as a list");
       const weekdays = [...new Set(input.weekdays ?? [])].map(Number);
       if (!weekdays.length || weekdays.some((day) => !Number.isInteger(day) || day < 1 || day > 7)) throw new AuthError("Select one or more weekdays (Monday=1, Sunday=7)");
       const start = String(input.startsOn ?? "");
       const end = String(input.endsOn ?? "");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) throw new AuthError("Choose a valid recurring ride date range");
+      const isCalendarDate = (value) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        const parsed = new Date(value + "T00:00:00.000Z");
+        return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+      };
+      if (!isCalendarDate(start) || !isCalendarDate(end) || end < start) throw new AuthError("Choose a valid recurring ride date range");
       const localTime = String(input.localTime ?? "");
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(localTime)) throw new AuthError("Choose a pickup time in HH:MM format");
       if ((Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / 86400000 > 180) throw new AuthError("Recurring rides can be set up for a maximum of 180 days at a time");
@@ -138,6 +163,14 @@ export function createMobilityService(pool, routesService, pushService = null) {
     },
 
     async processDueScheduledRides(limit = 25) {
+      const recovered=await pool.query(
+        "UPDATE scheduled_rides SET status=CASE WHEN scheduled_for>now()+interval '15 minutes' THEN 'scheduled' ELSE 'failed' END,updated_at=now() " +
+        "WHERE status='dispatching' AND updated_at<now()-interval '10 minutes' " +
+        "RETURNING id,passenger_user_id,status",
+      );
+      for(const row of recovered.rows) if(row.status==="failed") {
+        await notify(row.passenger_user_id,"Your Chaufr scheduled ride needs attention","We could not safely recover this scheduled pickup. Please book another ride or contact support.",{type:"scheduled_ride_failed",scheduleId:row.id});
+      }
       await pool.query(
         "INSERT INTO scheduled_rides (passenger_user_id,scheduled_for,pickup_label,destination_label,origin,destination,route_quote_token,vehicle_category,service_tier,redeem_reward,recurring_rule_id) " +
         "SELECT r.passenger_user_id, ((d.day::date + r.local_time) AT TIME ZONE r.timezone), r.pickup_label,r.destination_label,r.origin,r.destination,r.route_quote_token,r.vehicle_category,r.service_tier,r.redeem_reward,r.id " +
@@ -145,6 +178,65 @@ export function createMobilityService(pool, routesService, pushService = null) {
         "WHERE r.status='active' AND EXTRACT(ISODOW FROM d.day)=ANY(r.weekdays) AND ((d.day::date + r.local_time) AT TIME ZONE r.timezone)>now()+interval '15 minutes' " +
         "ON CONFLICT (recurring_rule_id,scheduled_for) WHERE recurring_rule_id IS NOT NULL DO NOTHING"
       );
+      // Claim reminders with a short lease, then mark them sent only after
+      // the push provider confirms delivery. Failed attempts release the claim
+      // so a later worker tick can retry instead of silently losing the alert.
+      const reminders = await pool.query(
+        "WITH due_reminders AS (SELECT id FROM scheduled_rides WHERE status='scheduled' AND reminder_sent_at IS NULL " +
+        "AND (reminder_claimed_at IS NULL OR reminder_claimed_at < now()-interval '5 minutes') " +
+        "AND scheduled_for > now() + interval '2 minutes' AND scheduled_for <= now() + interval '32 minutes' " +
+        "ORDER BY scheduled_for LIMIT $1 FOR UPDATE SKIP LOCKED) " +
+        "UPDATE scheduled_rides s SET reminder_claimed_at=now(),reminder_attempt_count=reminder_attempt_count+1,updated_at=now() " +
+        "FROM due_reminders d WHERE s.id=d.id " +
+        "RETURNING s.id,s.passenger_user_id,s.scheduled_for,s.pickup_label,s.destination_label,s.reminder_claimed_at::text AS reminder_claimed_at",
+        [limit],
+      );
+      let remindersSent = 0;
+      for (const ride of reminders.rows) {
+        const delivered = await notify(ride.passenger_user_id,"Your Chaufr pickup is coming up",
+          "Your scheduled pickup is approaching. Please be ready at " + ride.pickup_label + ".",
+          {type:"scheduled_ride_reminder",scheduleId:ride.id,scheduledFor:ride.scheduled_for});
+        if (delivered) {
+          const marked = await pool.query(
+            "UPDATE scheduled_rides SET reminder_sent_at=now(),reminder_claimed_at=NULL,updated_at=now() " +
+            "WHERE id=$1 AND reminder_sent_at IS NULL AND reminder_claimed_at=$2",
+            [ride.id,ride.reminder_claimed_at],
+          );
+          if (marked.rowCount) remindersSent += 1;
+        } else {
+          await pool.query(
+            "UPDATE scheduled_rides SET reminder_claimed_at=NULL,updated_at=now() " +
+            "WHERE id=$1 AND reminder_sent_at IS NULL AND reminder_claimed_at=$2",
+            [ride.id,ride.reminder_claimed_at],
+          );
+        }
+      }
+      // A scheduled ride can be committed successfully while the dispatch
+      // attempt is interrupted by a process restart or a temporary DB/provider
+      // failure. Retry those still-unassigned trips on subsequent worker ticks.
+      const retryable = await pool.query(
+        "SELECT s.id,s.passenger_user_id,s.trip_id,s.pickup_label,s.origin " +
+        "FROM scheduled_rides s JOIN trips t ON t.id=s.trip_id " +
+        "WHERE s.status='dispatched' AND t.status IN ('requested','offered') " +
+        "AND NOT EXISTS (SELECT 1 FROM trip_offers o WHERE o.trip_id=s.trip_id " +
+        "AND o.status='pending' AND o.expires_at>now()) " +
+        "ORDER BY s.scheduled_for LIMIT $1",
+        [limit],
+      );
+      const retriedDispatches = [];
+      for (const ride of retryable.rows) {
+        try {
+          const dispatch = await offerTripToNextDriver(pool,ride.trip_id,ride.origin,routesService);
+          if (dispatch.driverUserId) {
+            await notify(dispatch.driverUserId,"New Chaufr scheduled ride",ride.pickup_label,{type:"trip_offer",tripId:ride.trip_id});
+          }
+          retriedDispatches.push({scheduleId:ride.id,tripId:ride.trip_id,dispatchStatus:dispatch.status});
+        } catch (error) {
+          // Keep the scheduled ride and trip intact; the next worker tick retries.
+          retriedDispatches.push({scheduleId:ride.id,tripId:ride.trip_id,error:error.message});
+        }
+      }
+
       const due = await pool.query(
         "SELECT id,passenger_user_id,scheduled_for,pickup_label,destination_label,origin,destination,route_quote_token,vehicle_category,service_tier,redeem_reward " +
         "FROM scheduled_rides WHERE status='scheduled' AND scheduled_for <= now() + interval '2 minutes' ORDER BY scheduled_for LIMIT $1",
@@ -153,6 +245,8 @@ export function createMobilityService(pool, routesService, pushService = null) {
       const dispatched = [];
       for (const row of due.rows) {
         const client = await pool.connect();
+        let tripCommitted = false;
+        let tripId = null;
         try {
           await client.query("BEGIN");
           const lock = await client.query("UPDATE scheduled_rides SET status='dispatching',updated_at=now() WHERE id=$1 AND status='scheduled' RETURNING id",[row.id]);
@@ -163,20 +257,27 @@ export function createMobilityService(pool, routesService, pushService = null) {
             origin:row.origin,destination:row.destination,vehicleCategory:row.vehicle_category,
             serviceTier:row.service_tier,redeemReward:row.redeem_reward,verified:saved,
           };
-          const tripId = await createTripFromPayload(client,row.passenger_user_id,payload);
+          tripId = await createTripFromPayload(client,row.passenger_user_id,payload);
           await client.query("UPDATE scheduled_rides SET status='dispatched',trip_id=$2,updated_at=now() WHERE id=$1",[row.id,tripId]);
           await client.query("COMMIT");
+          tripCommitted = true;
           const dispatch = await offerTripToNextDriver(pool,tripId,payload.origin,routesService);
           if (dispatch.driverUserId) await notify(dispatch.driverUserId,"New Chaufr scheduled ride",payload.pickupLabel + " → " + payload.destinationLabel,{type:"trip_offer",tripId});
           dispatched.push({ scheduleId:row.id,tripId,dispatchStatus:dispatch.status });
           await notify(row.passenger_user_id,"Your scheduled Chaufr ride is now active","We are finding your driver for the booked pickup.",{type:"scheduled_ride_dispatched",tripId});
         } catch (error) {
-          await client.query("ROLLBACK");
-          await pool.query("UPDATE scheduled_rides SET status='failed',updated_at=now() WHERE id=$1 AND status IN ('scheduled','dispatching')",[row.id]);
-          dispatched.push({ scheduleId:row.id,error:error.message });
+          if (tripCommitted) {
+            // The trip and its scheduled-ride link are durable. Keep status='dispatched'
+            // so the retry worker can safely create the first driver offer on a later tick.
+            dispatched.push({ scheduleId:row.id,tripId,error:error.message,retryPending:true });
+          } else {
+            await client.query("ROLLBACK");
+            await pool.query("UPDATE scheduled_rides SET status='failed',updated_at=now() WHERE id=$1 AND status IN ('scheduled','dispatching')",[row.id]);
+            dispatched.push({ scheduleId:row.id,error:error.message });
+          }
         } finally { client.release(); }
       }
-      return { processed:dispatched.length,dispatched };
+      return { processed:dispatched.length,remindersSent,remindersAttempted:reminders.rows.length,recoveredDispatches:recovered.rowCount??recovered.rows.length,retriedDispatches,dispatched };
     },
 
     async addTrustedContact(user,input={}) {
@@ -189,6 +290,57 @@ export function createMobilityService(pool, routesService, pushService = null) {
         "INSERT INTO trusted_contacts(user_id,contact_name,phone_e164,relationship) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,phone_e164) DO UPDATE SET contact_name=EXCLUDED.contact_name,relationship=EXCLUDED.relationship RETURNING id,contact_name,phone_e164,relationship,verified_at,created_at",
         [user.id,name,phone,relationship]);
       return result.rows[0];
+    },
+
+    async requestTrustedContactVerification(user,contactId) {
+      member(user);
+      if (!UUID.test(String(contactId))) throw new AuthError("Contact ID is invalid");
+      if (!smsSender?.isConfigured?.()) throw new AuthError("SMS delivery is not configured. Contact Chaufr support.",503);
+      if (!process.env.SMS_VERIFICATION_SECRET || process.env.SMS_VERIFICATION_SECRET.length < 32) throw new AuthError("Trusted-contact verification secret is not configured",503);
+      const contact=await pool.query("SELECT id,phone_e164 FROM trusted_contacts WHERE id=$1 AND user_id=$2",[contactId,user.id]);
+      if (!contact.rowCount) throw new AuthError("Trusted contact not found",404);
+      const code=String(randomInt(0,1000000)).padStart(6,"0");
+      const codeHash=trustedContactCodeHash(contactId,code);
+      await pool.query("UPDATE trusted_contacts SET verification_code_hash=$3,verification_expires_at=now()+interval '10 minutes',verification_attempts=0 WHERE id=$1 AND user_id=$2",[contactId,user.id,codeHash]);
+      try {
+        const delivery=await smsSender.send(contact.rows[0].phone_e164,"Your Chaufr trusted-contact verification code is "+code+". It expires in 10 minutes. Do not share this code.");
+        if(delivery?.sent!==true) throw new Error("SMS provider did not confirm message acceptance");
+      } catch {
+        // Only clear the code from this attempt. A concurrent resend may have
+        // installed a newer code while this provider request was in flight.
+        await pool.query("UPDATE trusted_contacts SET verification_code_hash=NULL,verification_expires_at=NULL,verification_attempts=0 WHERE id=$1 AND user_id=$2 AND verification_code_hash=$3",[contactId,user.id,codeHash]);
+        throw new AuthError("We could not deliver the verification SMS. Please try again later.",502);
+      }
+      return {sent:true,expiresInSeconds:600};
+    },
+
+    async confirmTrustedContactVerification(user,contactId,input={}) {
+      member(user);
+      if (!UUID.test(String(contactId))) throw new AuthError("Contact ID is invalid");
+      const code=String(input.code??"").trim();
+      if (!/^\d{6}$/.test(code)) throw new AuthError("Enter the six-digit verification code");
+      // Compare the code and consume an attempt in one UPDATE. PostgreSQL
+      // serializes concurrent updates to this row, preventing parallel guesses
+      // from bypassing the five-attempt limit.
+      const result=await pool.query(
+        "UPDATE trusted_contacts SET " +
+        "verification_attempts=CASE WHEN verification_code_hash=$3 THEN 0 ELSE verification_attempts+1 END, " +
+        "verified_at=CASE WHEN verification_code_hash=$3 THEN now() ELSE verified_at END, " +
+        "verification_code_hash=CASE WHEN verification_code_hash=$3 THEN NULL ELSE verification_code_hash END, " +
+        "verification_expires_at=CASE WHEN verification_code_hash=$3 THEN NULL ELSE verification_expires_at END " +
+        "WHERE id=$1 AND user_id=$2 AND verification_code_hash IS NOT NULL " +
+        "AND verification_expires_at>now() AND verification_attempts<5 " +
+        "RETURNING verification_code_hash IS NULL AS verified,verification_attempts",
+        [contactId,user.id,trustedContactCodeHash(contactId,code)],
+      );
+      if (!result.rowCount) {
+        const state=await pool.query("SELECT verification_attempts,verification_expires_at FROM trusted_contacts WHERE id=$1 AND user_id=$2",[contactId,user.id]);
+        if (!state.rowCount) throw new AuthError("Trusted contact not found",404);
+        if (Number(state.rows[0].verification_attempts)>=5) throw new AuthError("Too many verification attempts. Request a new code.",429);
+        throw new AuthError("Verification code expired. Request a new code.",410);
+      }
+      if (!result.rows[0].verified) throw new AuthError("The verification code is incorrect");
+      return {verified:true,contactId};
     },
 
     async listTrustedContacts(user) {
@@ -212,16 +364,39 @@ export function createMobilityService(pool, routesService, pushService = null) {
       const row=trip.rows[0];
       if (!row) throw new AuthError("Trip not found",404);
       if (!["accepted","in_progress","driver_arriving"].includes(row.status)) throw new AuthError("SOS is available only for an active trip",409);
-      const contacts=await pool.query("SELECT contact_name,phone_e164 FROM trusted_contacts WHERE user_id=$1",[user.id]);
+      const contacts=await pool.query("SELECT contact_name,phone_e164 FROM trusted_contacts WHERE user_id=$1 AND verified_at IS NOT NULL",[user.id]);
       const event=await pool.query("INSERT INTO trip_safety_events(trip_id,actor_user_id,event_type,details) VALUES($1,$2,'sos',$3::jsonb) RETURNING id,created_at",
         [tripId,user.id,JSON.stringify({note:typeof input.note==="string"?input.note.slice(0,300):"",contactCount:contacts.rowCount})]);
       const otherId=user.id===row.passenger_user_id?row.driver_user_id:row.passenger_user_id;
-      await notify(otherId,"Chaufr Safety SOS","The other trip participant has triggered an SOS. Follow your emergency procedures.",{type:"safety_sos",tripId});
-      for (const contact of contacts.rows) {
-        const linked = await pool.query("SELECT id FROM users WHERE phone_e164=$1 AND status <> 'suspended' AND status <> 'closed' LIMIT 1",[contact.phone_e164]);
-        if (linked.rowCount) await notify(linked.rows[0].id,"Chaufr emergency alert","A person who listed you as a trusted contact has triggered an SOS.",{type:"trusted_contact_sos",tripId});
+      let pushSent=0,pushFailed=0,smsSent=0,smsFailed=0,smsSkipped=0;
+      if (otherId) {
+        if (await notify(otherId,"Chaufr Safety SOS","The other trip participant has triggered an SOS. Follow your emergency procedures.",{type:"safety_sos",tripId})) pushSent++;
+        else pushFailed++;
       }
-      return {eventId:event.rows[0].id,createdAt:event.rows[0].created_at,contacts:contacts.rows.map(c=>({name:c.contact_name,phoneE164:c.phone_e164})),message:"SOS recorded and the other trip participant was alerted where push delivery is available. Trusted-contact SMS/calling requires a configured messaging provider; if you are in immediate danger, call local emergency services."};
+      const smsConfigured=Boolean(smsSender?.isConfigured?.());
+      for (const contact of contacts.rows) {
+        try {
+          const linked = await pool.query("SELECT id FROM users WHERE phone_e164=$1 AND status <> 'suspended' AND status <> 'closed' LIMIT 1",[contact.phone_e164]);
+          if (linked.rowCount) {
+            if (await notify(linked.rows[0].id,"Chaufr emergency alert","A person who listed you as a trusted contact has triggered an SOS.",{type:"trusted_contact_sos",tripId})) pushSent++;
+            else pushFailed++;
+          }
+        } catch {
+          pushFailed++;
+        }
+        if (!smsConfigured) {
+          smsSkipped++;
+          continue;
+        }
+        try {
+          const delivery=await smsSender.send(contact.phone_e164,"CHAUFR EMERGENCY: A trusted contact has triggered an SOS during a Chaufr trip. Route: "+row.pickup_label+" to "+row.destination_label+". Please contact them and call emergency services if needed. Trip reference: "+tripId+".");
+          if(delivery?.sent)smsSent++;
+          else smsFailed++;
+        } catch {
+          smsFailed++;
+        }
+      }
+      return {eventId:event.rows[0].id,createdAt:event.rows[0].created_at,contacts:contacts.rows.map(c=>({name:c.contact_name,phoneE164:c.phone_e164})),verifiedContacts:contacts.rows.length,pushSent,pushFailed,smsConfigured,smsSent,smsFailed,smsSkipped,message:"SOS recorded. Delivery counts show which configured push/SMS notifications were accepted; skipped or failed deliveries are not confirmed alerts. If you are in immediate danger, call local emergency services."};
     },
 
     async createTripShare(user,tripId) {

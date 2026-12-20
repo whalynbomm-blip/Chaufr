@@ -54,3 +54,16 @@ test("safety actions reject outsiders and self-targeting", async () => {
     tripId, blockedUserId: passengerId,
   }), /cannot block yourself/);
 });
+
+
+test("safety actions reject missing or malformed target user IDs before database writes", async () => {
+  const pool = poolMock();
+  const service = createSafetyService(pool);
+  await assert.rejects(() => service.blockParticipant({ id: passengerId, role: "passenger" }, {
+    tripId,
+  }), /Blocked user ID is invalid/);
+  await assert.rejects(() => service.reportParticipant({ id: driverId, role: "driver" }, {
+    tripId, reportedUserId: "not-a-user-id", reasonCode: "other",
+  }), /Reported user ID is invalid/);
+  assert.equal(pool.calls.length, 0);
+});

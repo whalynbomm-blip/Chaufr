@@ -206,7 +206,19 @@ fun DriverAccountCard() {
                             message = ""
                             try {
                                 if (apiUrl.isBlank()) {
-                                    throw IllegalStateException("Account services will be available when the Chaufr server is connected.")
+                                    throw IllegalStateException("Chaufr is not connected to its server in this build. Registration and sign-in are unavailable until the API URL is configured.")
+                                }
+                                if (registering && displayName.trim().length < 2) {
+                                    throw IllegalArgumentException("Enter your full name (at least 2 characters).")
+                                }
+                                if (registering && identifier.isBlank() && phone.isBlank()) {
+                                    throw IllegalArgumentException("Enter an email address or an international phone number.")
+                                }
+                                if (!registering && identifier.isBlank()) {
+                                    throw IllegalArgumentException("Enter your email address or phone number.")
+                                }
+                                if (password.length !in 12..128) {
+                                    throw IllegalArgumentException("Password must be between 12 and 128 characters.")
                                 }
                                 val result = if (registering) {
                                     ChaufrApi.registerAccount(
@@ -233,9 +245,14 @@ fun DriverAccountCard() {
                     Text(if (registering) "Already have an account? Sign in" else "New to Chaufr? Create account")
                 }
             }
-            if (message.isNotBlank()) Text(message, color = Color(0xFF53647A))
+            if (message.isNotBlank()) Text(message, color = if (message.contains("created") || message.contains("Welcome") || message.contains("signed out")) Color(0xFF16865B) else Color(0xFFB42318), fontWeight = FontWeight.SemiBold)
             if (apiUrl.isBlank()) {
-                Text("Account connection is not configured in this test build yet.", color = Color(0xFF8291A5))
+                Text(
+                    "SERVER NOT CONNECTED: account creation and sign-in cannot complete in this APK. The Chaufr API URL must be configured in the GitHub build before these services can work.",
+                    color = Color(0xFFB42318), fontWeight = FontWeight.SemiBold
+                )
+            } else if (token == null) {
+                Text("Connected server: $apiUrl", color = Color(0xFF16865B))
             }
             Spacer(Modifier.height(2.dp))
         }

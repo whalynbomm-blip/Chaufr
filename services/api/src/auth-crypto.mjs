@@ -23,7 +23,9 @@ export async function hashPassword(password) {
 
 /** Verify a password without leaking whether the account exists. */
 export async function verifyPassword(password, encodedHash) {
-  if (typeof password !== "string" || typeof encodedHash !== "string") return false;
+  // Reject invalid lengths before invoking scrypt. Login requests are untrusted
+  // input, so this bounds CPU work even when a caller bypasses registration rules.
+  if (typeof password !== "string" || password.length < 12 || password.length > 128 || typeof encodedHash !== "string") return false;
   const parts = encodedHash.split("$");
   if (parts.length !== 7 || parts[1] !== "chaufr-scrypt") return false;
   const [, , n, r, p, saltText, keyText] = parts;

@@ -1,0 +1,98 @@
+name: CodeQL security analysis
+
+on:
+  push:
+    branches:
+      - main
+      - feature/mobile-backend-account-fare-fixes
+      - fix/audit-migration-safety
+  pull_request:
+    branches:
+      - main
+      - feature/mobile-backend-account-fare-fixes
+      - fix/audit-migration-safety
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Let an active security scan finish; newer pushes queue rather than cancelling SARIF analysis.
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    name: Analyze ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: javascript
+            build-mode: none
+          - language: java-kotlin
+            build-mode: manual
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        if: matrix.language == 'java-kotlin'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+      - name: Build Android apps for CodeQL
+        if: matrix.language == 'java-kotlin'
+        shell: bash
+        run: |
+          set +e
+          for attempt in 1 2 3; do
+            echo "CodeQL Android build attempt ${attempt}/3"
+            gradle --no-daemon --max-workers=2 :apps:passenger-android:assembleDebug :apps:driver-android:assembleDebug 2>&1 | tee /tmp/chaufr-codeql-build.log
+            status=${PIPESTATUS[0]}
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ] && grep -Eiq 'status code (429|5[0-9][0-9])|429 Too Many Requests|502 Bad Gateway|503 Service Unavailable|504 Gateway' /tmp/chaufr-codeql-build.log; then
+              delay=$((attempt * 30))
+              echo "Transient Maven/repository HTTP failure; retrying in ${delay}s."
+              sleep "$delay"
+              continue
+            fi
+            exit "$status"
+          done
+          exit 1
+      - name: Analyze and retain SARIF
+        uses: github/codeql-action/analyze@v4
+        with:
+          output: results
+          upload: false
+      - name: Archive CodeQL SARIF report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeql-sarif-${{ matrix.language }}
+          path: results/*.sarif
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload CodeQL results to GitHub Security
+        if: success()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: results/${{ matrix.language == 'java-kotlin' && 'java' || matrix.language }}.sarif

@@ -102,12 +102,19 @@ export function createDriverService(pool, encryptionKey = process.env.VEHICLE_DA
            RETURNING id, category, make, model, fuel_consumption_l_per_100km, status, created_at`,
           [user.id, category, make, model, registrationEncrypted, consumption],
         );
-        await client.query(
-          "UPDATE driver_profiles SET licence_number_encrypted = $1, verification_status = 'in_review' WHERE user_id = $2",
+        const updatedProfile = await client.query(
+          "UPDATE driver_profiles SET licence_number_encrypted = $1, " +
+          "verification_status = CASE WHEN verification_status='suspended' THEN 'suspended' ELSE 'in_review' END " +
+          "WHERE user_id = $2 RETURNING verification_status",
           [licenceEncrypted, user.id],
         );
+        // A changed vehicle/licence must take the driver offline until review.
+        await client.query(
+          "UPDATE driver_presence SET is_online=false,updated_at=now() WHERE driver_user_id=$1",
+          [user.id],
+        );
         await client.query("COMMIT");
-        return { vehicle: inserted.rows[0], verificationStatus: "in_review" };
+        return { vehicle: inserted.rows[0], verificationStatus: updatedProfile.rows[0].verification_status };
       } catch (error) {
         await client.query("ROLLBACK");
         throw error;
@@ -183,61 +190,95 @@ export function createDriverService(pool, encryptionKey = process.env.VEHICLE_DA
       if (!input || typeof input !== "object" || Array.isArray(input) || typeof input.isOnline !== "boolean") {
         throw new AuthError("isOnline must be true or false");
       }
-      const profile = await pool.query(
-        "SELECT verification_status FROM driver_profiles WHERE user_id = $1",
-        [user.id],
-      );
-      if (!profile.rowCount) throw new AuthError("Driver profile not found", 404);
 
       const latitude = input.latitude == null ? null : Number(input.latitude);
       const longitude = input.longitude == null ? null : Number(input.longitude);
       const accuracy = input.accuracyMeters == null ? null : Number(input.accuracyMeters);
-      if (input.isOnline) {
-        const activation = await pool.query(
-          "SELECT 1 FROM driver_daily_activations " +
-          "WHERE driver_user_id = $1 AND operating_date = (now() AT TIME ZONE 'Africa/Johannesburg')::date " +
-          "AND status = 'paid' LIMIT 1",
+      const client = await pool.connect();
+      let transactionOpen = false;
+      try {
+        await client.query("BEGIN");
+        transactionOpen = true;
+        // Serialize presence changes with verification uploads/reviews and owner suspension.
+        const profile = await client.query(
+          "SELECT verification_status FROM driver_profiles WHERE user_id = $1 FOR UPDATE",
           [user.id],
         );
-        if (!activation.rowCount) {
-          throw new AuthError("Pay the R" + Number(fareConfig.dailyActivationFee ?? 30).toFixed(2) + " daily Chaufr activation fee before going online or accessing trip requests", 403);
-        }
-        if (profile.rows[0].verification_status !== "verified") {
-          throw new AuthError("Your driver profile must be verified before going online", 403);
-        }
-        const approved = await pool.query(
-          "SELECT 1 FROM vehicles WHERE driver_user_id = $1 AND status = 'approved' LIMIT 1",
-          [user.id],
-        );
-        if (!approved.rowCount) throw new AuthError("An approved vehicle is required before going online", 403);
-        if (latitude == null || longitude == null) throw new AuthError("Location is required to go online");
-      }
-      if (latitude != null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) {
-        throw new AuthError("Latitude is invalid");
-      }
-      if (longitude != null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) {
-        throw new AuthError("Longitude is invalid");
-      }
-      if ((latitude == null) !== (longitude == null)) throw new AuthError("Latitude and longitude must be provided together");
-      if (accuracy != null && (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100_000)) {
-        throw new AuthError("Location accuracy is invalid");
-      }
+        if (!profile.rowCount) throw new AuthError("Driver profile not found", 404);
 
-      const result = await pool.query(
-        `INSERT INTO driver_presence
-          (driver_user_id, is_online, latitude, longitude, location_accuracy_m, last_seen_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, CASE WHEN $2 THEN now() ELSE NULL END, now())
-         ON CONFLICT (driver_user_id) DO UPDATE SET
-           is_online = EXCLUDED.is_online,
-           latitude = EXCLUDED.latitude,
-           longitude = EXCLUDED.longitude,
-           location_accuracy_m = EXCLUDED.location_accuracy_m,
-           last_seen_at = CASE WHEN EXCLUDED.is_online THEN now() ELSE driver_presence.last_seen_at END,
-           updated_at = now()
-         RETURNING is_online, last_seen_at, updated_at`,
-        [user.id, input.isOnline, input.isOnline ? latitude : null, input.isOnline ? longitude : null, input.isOnline ? accuracy : null],
-      );
-      return { isOnline: result.rows[0].is_online, lastSeenAt: result.rows[0].last_seen_at, updatedAt: result.rows[0].updated_at };
-    },
+        if (input.isOnline) {
+          const activation = await client.query(
+            "SELECT 1 FROM driver_daily_activations " +
+            "WHERE driver_user_id = $1 AND operating_date = (now() AT TIME ZONE 'Africa/Johannesburg')::date " +
+            "AND status = 'paid' LIMIT 1",
+            [user.id],
+          );
+          if (!activation.rowCount) {
+            throw new AuthError("Pay the R" + Number(fareConfig.dailyActivationFee ?? 30).toFixed(2) + " daily Chaufr activation fee before going online or accessing trip requests", 403);
+          }
+          if (profile.rows[0].verification_status !== "verified") {
+            throw new AuthError("Your driver profile must be manually approved before going online", 403);
+          }
+          const missingVehicleDocuments = await client.query(
+            "SELECT required.document_type FROM (VALUES ('vehicle_roadworthy'), ('vehicle_operating_licence')) " +
+            "AS required(document_type) WHERE NOT EXISTS (" +
+            "SELECT 1 FROM driver_verification_documents d WHERE d.driver_user_id=$1 " +
+            "AND d.document_type=required.document_type " +
+            "AND d.id=(SELECT latest.id FROM driver_verification_documents latest " +
+            "WHERE latest.driver_user_id=$1 AND latest.document_type=required.document_type " +
+            "ORDER BY latest.created_at DESC,latest.id DESC LIMIT 1) " +
+            "AND d.status='approved' AND d.expiry_date IS NOT NULL AND d.expiry_date >= (now() AT TIME ZONE 'Africa/Johannesburg')::date) LIMIT 1",
+            [user.id],
+          );
+          if (missingVehicleDocuments.rowCount > 0) {
+            await client.query("UPDATE driver_presence SET is_online=false,updated_at=now() WHERE driver_user_id=$1", [user.id]);
+            await client.query("COMMIT");
+            transactionOpen = false;
+            throw new AuthError("Your latest roadworthy and operating-licence documents must both be approved before going online.", 403);
+          }
+          const approved = await client.query(
+            "SELECT 1 FROM vehicles WHERE driver_user_id = $1 AND status = 'approved' LIMIT 1",
+            [user.id],
+          );
+          if (!approved.rowCount) throw new AuthError("An approved vehicle is required before going online", 403);
+          if (latitude == null || longitude == null) throw new AuthError("Location is required to go online");
+        }
+        if (latitude != null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) {
+          throw new AuthError("Latitude is invalid");
+        }
+        if (longitude != null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) {
+          throw new AuthError("Longitude is invalid");
+        }
+        if ((latitude == null) !== (longitude == null)) throw new AuthError("Latitude and longitude must be provided together");
+        if (accuracy != null && (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100_000)) {
+          throw new AuthError("Location accuracy is invalid");
+        }
+
+        const result = await client.query(
+          `INSERT INTO driver_presence
+            (driver_user_id, is_online, latitude, longitude, location_accuracy_m, last_seen_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, CASE WHEN $2 THEN now() ELSE NULL END, now())
+           ON CONFLICT (driver_user_id) DO UPDATE SET
+             is_online = EXCLUDED.is_online,
+             latitude = EXCLUDED.latitude,
+             longitude = EXCLUDED.longitude,
+             location_accuracy_m = EXCLUDED.location_accuracy_m,
+             last_seen_at = CASE WHEN EXCLUDED.is_online THEN now() ELSE driver_presence.last_seen_at END,
+             updated_at = now()
+           RETURNING is_online, last_seen_at, updated_at`,
+          [user.id, input.isOnline, input.isOnline ? latitude : null, input.isOnline ? longitude : null, input.isOnline ? accuracy : null],
+        );
+        await client.query("COMMIT");
+        transactionOpen = false;
+        return { isOnline: result.rows[0].is_online, lastSeenAt: result.rows[0].last_seen_at, updatedAt: result.rows[0].updated_at };
+      } catch (error) {
+        if (transactionOpen) {
+          try { await client.query("ROLLBACK"); } catch {}
+        }
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
   };
 }

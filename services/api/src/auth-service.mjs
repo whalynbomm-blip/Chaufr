@@ -2,7 +2,8 @@ import {
   createAccessToken, hashAccessToken, hashPassword, verifyPassword,
 } from "./auth-crypto.mjs";
 
-const SESSION_DAYS = 30;
+// Limit bearer-token exposure if a device is lost; users can revoke sessions sooner.
+const SESSION_DAYS = 7;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^\+[1-9]\d{7,14}$/;
 const dummyPasswordHashPromise = hashPassword("chaufr-invalid-login-dummy");
@@ -104,6 +105,11 @@ export function createAuthService(pool) {
       if (!identifier || typeof input.password !== "string") {
         throw new AuthError("Enter your email or phone number and password", 400);
       }
+      // Bound untrusted login identifiers before querying PostgreSQL. Email
+      // addresses are limited to 254 characters; E.164 numbers are shorter.
+      if (identifier.length > 254) {
+        throw new AuthError("Invalid login details", 400);
+      }
       const result = await pool.query(
         `SELECT id, email, phone_e164, password_hash, role, status, display_name, created_at
          FROM users WHERE email = $1 OR phone_e164 = $1 LIMIT 1`,
@@ -148,6 +154,48 @@ export function createAuthService(pool) {
       if (!row) return null;
       await pool.query("UPDATE auth_sessions SET last_used_at = now() WHERE id = $1", [row.session_id]);
       return publicUser(row);
+    },
+
+    async listSessions(userId, currentAccessToken) {
+      if (typeof userId !== "string" || !userId) throw new AuthError("Invalid account", 400);
+      let currentHash;
+      try { currentHash = hashAccessToken(currentAccessToken); }
+      catch { throw new AuthError("Invalid session", 401); }
+      const result = await pool.query(
+        `SELECT id, created_at, last_used_at, expires_at, revoked_at,
+                (token_hash = $2) AS is_current
+         FROM auth_sessions
+         WHERE user_id = $1 AND expires_at > now() AND revoked_at IS NULL
+         ORDER BY created_at DESC LIMIT 100`,
+        [userId, currentHash],
+      );
+      return { sessions: result.rows };
+    },
+
+    async revokeSession(userId, sessionId, currentAccessToken) {
+      let currentHash;
+      try { currentHash = hashAccessToken(currentAccessToken); }
+      catch { throw new AuthError("Invalid session", 401); }
+      const result = await pool.query(
+        `UPDATE auth_sessions SET revoked_at = now()
+         WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
+           AND token_hash <> $3 RETURNING id`,
+        [sessionId, userId, currentHash],
+      );
+      return result.rowCount > 0;
+    },
+
+    async revokeOtherSessions(userId, currentAccessToken) {
+      let currentHash;
+      try { currentHash = hashAccessToken(currentAccessToken); }
+      catch { throw new AuthError("Invalid session", 401); }
+      const result = await pool.query(
+        `UPDATE auth_sessions SET revoked_at = now()
+         WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now() AND token_hash <> $2
+         RETURNING id`,
+        [userId, currentHash],
+      );
+      return { revokedCount: result.rowCount };
     },
 
     async logout(accessToken) {

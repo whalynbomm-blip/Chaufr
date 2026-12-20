@@ -3,31 +3,59 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const invalid = (message) => Object.assign(new Error(message), { status: 400 });
 
 function validPoint(point, label) {
-  const latitude = Number(point?.latitude);
-  const longitude = Number(point?.longitude);
-  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
-      !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+  const coordinate = (value) => {
+    // Accept numeric JSON values and non-empty numeric strings, but do not
+    // coerce null, booleans or blank strings into the valid coordinate zero.
+    if (typeof value !== "number" && !(typeof value === "string" && value.trim() !== "")) return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  const latitude = coordinate(point?.latitude);
+  const longitude = coordinate(point?.longitude);
+  if (latitude === null || latitude < -90 || latitude > 90 ||
+      longitude === null || longitude < -180 || longitude > 180) {
     throw invalid(label + " coordinates are invalid");
   }
   return { latitude, longitude };
 }
 
-export function createGoogleRoutesService({
-  apiKey = process.env.GOOGLE_MAPS_SERVER_API_KEY,
+export function createOpenStreetMapRoutesService({
+  baseUrl = process.env.OSRM_BASE_URL || "https://router.project-osrm.org",
   signingSecret = process.env.FARE_QUOTE_SIGNING_SECRET,
   fetchImpl = globalThis.fetch,
 } = {}) {
-  const signRouteQuote = (originInput, destinationInput, route, quote) => {
-    if (!signingSecret) {
-      throw Object.assign(new Error("Fare quote signing is not configured on the Chaufr server"), { status: 503 });
+  const root = String(baseUrl).replace(/\/+$/, "");
+  const requestJson = async (url, label) => {
+    let response;
+    try {
+      response = await fetchImpl(url, {
+        headers: { "User-Agent": "Chaufr/1.0 (OpenStreetMap routing)" },
+        // Bound calls to the public routing provider so dispatch and fare
+        // requests cannot hang indefinitely when the upstream is degraded.
+        signal: AbortSignal.timeout(12_000),
+      });
+    } catch {
+      throw Object.assign(new Error("OpenStreetMap routing is temporarily unavailable. Please try again shortly."), { status: 502 });
     }
+    if (!response.ok) throw Object.assign(new Error("OpenStreetMap routing is temporarily unavailable. Please try again shortly."), { status: response.status >= 500 ? 502 : 400 });
+    let payload;
+    try { payload = await response.json(); } catch {
+      throw Object.assign(new Error(label + " returned an invalid response"), { status: 502 });
+    }
+    if (payload.code !== "Ok") throw Object.assign(new Error("No drivable route was found for these locations"), { status: 422 });
+    return payload;
+  };
+
+  const signRouteQuote = (originInput, destinationInput, route, quote) => {
+    if (!signingSecret) throw Object.assign(new Error("Fare quote signing is not configured on the Chaufr server"), { status: 503 });
     const payload = {
       origin: validPoint(originInput, "Pickup"),
       destination: validPoint(destinationInput, "Destination"),
       distanceKm: route.distanceKm,
       durationMinutes: route.durationMinutes,
       encodedPolyline: route.encodedPolyline ?? null,
-      trafficAware: true,
+      trafficAware: false,
+      routeProvider: "openstreetmap_osrm",
       vehicleCategory: quote.vehicleCategory,
       fare: quote.fare,
       expiresAt: Date.now() + 5 * 60 * 1000,
@@ -61,7 +89,8 @@ export function createGoogleRoutesService({
         distanceKm: payload.distanceKm,
         durationMinutes: payload.durationMinutes,
         encodedPolyline: payload.encodedPolyline ?? null,
-        trafficAware: payload.trafficAware === true,
+        trafficAware: false,
+        routeProvider: payload.routeProvider || "openstreetmap_osrm",
       },
       fare: payload.fare,
     };
@@ -71,85 +100,49 @@ export function createGoogleRoutesService({
     signRouteQuote,
     verifyRouteQuote,
     async computeRouteMatrix(originInput, destinationsInput) {
-      if (!apiKey) return null;
       const origin = validPoint(originInput, "Pickup");
       if (!Array.isArray(destinationsInput) || destinationsInput.length === 0) return [];
       const destinations = destinationsInput.slice(0, 10).map((point) => validPoint(point, "Driver"));
-      const response = await fetchImpl("https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": apiKey,
-          "X-Goog-FieldMask": "originIndex,destinationIndex,duration,distanceMeters,condition",
-        },
-        body: JSON.stringify({
-          origins: [{ waypoint: { location: { latLng: { latitude: origin.latitude, longitude: origin.longitude } } } }],
-          destinations: destinations.map((point) => ({
-            waypoint: { location: { latLng: { latitude: point.latitude, longitude: point.longitude } } },
-          })),
-          travelMode: "DRIVE",
-          routingPreference: "TRAFFIC_AWARE",
-          languageCode: "en-ZA",
-          units: "METRIC",
-        }),
-      });
-      if (!response.ok) throw Object.assign(new Error("Google Routes could not rank nearby drivers"), { status: response.status >= 500 ? 502 : 400 });
-      const elements = await response.json();
-      if (!Array.isArray(elements)) throw Object.assign(new Error("Google Routes returned an invalid driver matrix"), { status: 502 });
-      return elements.map((element) => {
-        const seconds = Number.parseFloat(String(element.duration ?? "").replace(/s$/, ""));
-        const meters = Number(element.distanceMeters);
+      const coordinates = [origin, ...destinations].map((point) => point.longitude + "," + point.latitude).join(";");
+      const destinationIndexes = destinations.map((_, index) => index + 1).join(";");
+      const url = root + "/table/v1/driving/" + coordinates +
+        "?sources=0&destinations=" + destinationIndexes + "&annotations=duration,distance";
+      const payload = await requestJson(url, "OpenStreetMap routing");
+      const durations = payload.durations?.[0] ?? [];
+      const distances = payload.distances?.[0] ?? [];
+      return destinations.map((_, index) => {
+        const seconds = Number(durations[index]);
+        const meters = Number(distances[index]);
         return {
-          destinationIndex: Number(element.destinationIndex),
-          durationSeconds: Number.isFinite(seconds) ? seconds : null,
-          distanceMeters: Number.isFinite(meters) ? meters : null,
-          hasRoute: element.condition === "ROUTE_EXISTS" && Number.isFinite(seconds) && seconds > 0,
+          destinationIndex: index,
+          durationSeconds: Number.isFinite(seconds) && seconds > 0 ? seconds : null,
+          distanceMeters: Number.isFinite(meters) && meters > 0 ? meters : null,
+          hasRoute: Number.isFinite(seconds) && seconds > 0 && Number.isFinite(meters) && meters > 0,
         };
       });
     },
     async computeRoute(originInput, destinationInput) {
-      if (!apiKey) {
-        throw Object.assign(new Error("Google Routes is not configured on the Chaufr server"), { status: 503 });
-      }
       const origin = validPoint(originInput, "Pickup");
       const destination = validPoint(destinationInput, "Destination");
       if (origin.latitude === destination.latitude && origin.longitude === destination.longitude) {
         throw invalid("Pickup and destination must be different");
       }
-      const response = await fetchImpl("https://routes.googleapis.com/directions/v2:computeRoutes", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": apiKey,
-          "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline",
-        },
-        body: JSON.stringify({
-          origin: { location: { latLng: { latitude: origin.latitude, longitude: origin.longitude } } },
-          destination: { location: { latLng: { latitude: destination.latitude, longitude: destination.longitude } } },
-          travelMode: "DRIVE",
-          routingPreference: "TRAFFIC_AWARE",
-          languageCode: "en-ZA",
-          units: "METRIC",
-        }),
-      });
-      if (!response.ok) {
-        const error = new Error("Google Routes could not calculate this journey");
-        error.status = response.status >= 500 ? 502 : 400;
-        throw error;
-      }
-      const payload = await response.json();
+      const coordinates = origin.longitude + "," + origin.latitude + ";" + destination.longitude + "," + destination.latitude;
+      const url = root + "/route/v1/driving/" + coordinates + "?overview=full&geometries=polyline&steps=false";
+      const payload = await requestJson(url, "OpenStreetMap routing");
       const route = payload.routes?.[0];
-      const distanceMeters = Number(route?.distanceMeters);
-      const durationSeconds = Number.parseFloat(String(route?.duration ?? "").replace(/s$/, ""));
+      const distanceMeters = Number(route?.distance);
+      const durationSeconds = Number(route?.duration);
       if (!Number.isFinite(distanceMeters) || distanceMeters <= 0 ||
           !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
-        throw Object.assign(new Error("Google Routes returned no usable route"), { status: 502 });
+        throw Object.assign(new Error("OpenStreetMap routing returned no usable route"), { status: 502 });
       }
       return {
         distanceKm: Math.round((distanceMeters / 1000) * 100) / 100,
         durationMinutes: Math.max(1, Math.ceil(durationSeconds / 60)),
-        encodedPolyline: route.polyline?.encodedPolyline ?? null,
-        trafficAware: true,
+        encodedPolyline: route.geometry ?? null,
+        trafficAware: false,
+        routeProvider: "openstreetmap_osrm",
       };
     },
   };
