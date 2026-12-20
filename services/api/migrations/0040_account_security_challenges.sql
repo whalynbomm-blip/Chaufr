@@ -21,3 +21,19 @@ CREATE INDEX IF NOT EXISTS account_security_challenges_user_purpose
 CREATE INDEX IF NOT EXISTS account_security_challenges_expiry
   ON account_security_challenges(expires_at)
   WHERE consumed_at IS NULL;
+
+-- This table contains credential-recovery metadata and must never be exposed
+-- through Supabase's client-facing Data API. The backend uses its private DB role.
+ALTER TABLE account_security_challenges ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE account_security_challenges FROM PUBLIC;
+DO $$
+DECLARE
+  client_role TEXT;
+BEGIN
+  FOREACH client_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = client_role) THEN
+      EXECUTE format('REVOKE ALL ON TABLE account_security_challenges FROM %I', client_role);
+    END IF;
+  END LOOP;
+END
+$$;
