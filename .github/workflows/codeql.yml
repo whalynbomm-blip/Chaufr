@@ -4,9 +4,13 @@ on:
   push:
     branches:
       - main
+      - feature/mobile-backend-account-fare-fixes
+      - fix/audit-migration-safety
   pull_request:
     branches:
       - main
+      - feature/mobile-backend-account-fare-fixes
+      - fix/audit-migration-safety
   schedule:
     - cron: "23 4 * * 1"
   workflow_dispatch:
