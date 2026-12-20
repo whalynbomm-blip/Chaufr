@@ -1,6 +1,6 @@
 # Chaufr database migrations
 
-The API applies pending SQL migrations in filename order at startup when `DATABASE_URL` is configured. Migrations are tracked in `schema_migrations` and protected by a PostgreSQL advisory lock. Do not edit an already-applied migration; add a new numbered migration instead.
+The API never applies SQL migrations at startup. It verifies that the public `schema_migrations` ledger exists and that every checked-in migration is recorded; startup fails closed if migrations are pending. Run migrations separately with `npm run migrate` from `services/api` after completing the required preflight. The command requires `CHAUFR_MIGRATION_PREFLIGHT_APPROVED=true`; migration `0037` additionally requires `CHAUFR_ACK_GLOBAL_DEFAULT_ACL_CHANGE=true` after its global impact has been reviewed. Migrations are tracked in `schema_migrations` and protected by a PostgreSQL advisory lock. Do not edit an already-applied migration; add a new numbered migration instead.
 
 ## Feature map
 
@@ -34,6 +34,16 @@ The API applies pending SQL migrations in filename order at startup when `DATABA
 - `0037` — removes global default table, sequence and function privileges for `PUBLIC`, `anon` and `authenticated` from objects created by the migration role. PostgreSQL schema-scoped default revokes cannot cancel global default grants; this keeps future objects API-only even when global grants were previously configured.
 - `0038` — normalizes any saved owner pricing configuration to zero ordinary-trip percentage commission, preserving the approved R30 daily-fee-only model. Reward-ride commission remains separately fixed at 5%.
 - `0039` — revokes schema-level `CREATE` from `PUBLIC`, `anon` and `authenticated` in the active migration schema while preserving schema `USAGE` for API tooling.
+
+## Running a reviewed migration
+
+1. Complete the read-only staging preflight and migration `0028` duplicate-active-trip check.
+2. Confirm a restorable backup and record the migration role, schema, ACLs, extensions and pricing state.
+3. From `services/api`, run the one-off migration command with `CHAUFR_MIGRATION_PREFLIGHT_APPROVED=true` and the correct private `DATABASE_URL`/TLS settings. The command refuses to run without this explicit acknowledgement.
+4. If `0037` is pending, separately set `CHAUFR_ACK_GLOBAL_DEFAULT_ACL_CHANGE=true` only after its global default-ACL impact has been reviewed and approved.
+5. Verify the resulting migration ledger, RLS, grants and application flows. Restart the API only after migrations are current.
+
+The migration command is intentionally separate from the API process. Do not add automatic migration execution back to container startup.
 
 ## Staging migration safety gate
 
