@@ -6,7 +6,7 @@ const MIGRATION_LOCK_ID = 73_628_104;
 
 export async function listMigrations(directory = migrationsDirectory) {
   return (await readdir(directory))
-    .filter((name) => /^\\d+_[a-z0-9_-]+\\.sql$/i.test(name))
+    .filter((name) => /^\d+_[a-z0-9_-]+\.sql$/i.test(name))
     .sort();
 }
 
