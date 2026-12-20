@@ -758,3 +758,44 @@ test("bank confirmation uploads stay disabled until the payment gateway is activ
     base64: Buffer.from("%PDF-1.7 bank confirmation").toString("base64"),
   }), /Bank confirmation uploads are disabled/);
 });
+
+test("driver activation checkout charges the current owner-configured daily fee", async () => {
+  const activationInsert = [];
+  let providerAmount = null;
+  const pool = {
+    async connect() {
+      return {
+        async query(sql, params = []) {
+          const query = String(sql);
+          if (query.includes("pg_advisory_lock") || query.includes("pg_advisory_unlock")) return { rows: [], rowCount: 1 };
+          if (query.includes("SELECT config->>'dailyActivationFee'")) return { rows: [{ daily_activation_fee: "45" }], rowCount: 1 };
+          if (query.includes("INSERT INTO driver_daily_activations")) {
+            activationInsert.push({ query, params });
+            return { rows: [{ id: "activation-45", amount: params[1], status: "pending" }], rowCount: 1 };
+          }
+          if (query.includes("SELECT email FROM users")) return { rows: [{ email: "driver@example.test" }], rowCount: 1 };
+          if (query.includes("SELECT id,provider_reference,checkout_url")) return { rows: [], rowCount: 0 };
+          if (query.includes("INSERT INTO payment_intents")) return { rows: [{ id: "intent-45" }], rowCount: 1 };
+          if (query.includes("UPDATE payment_intents SET checkout_url")) return { rows: [], rowCount: 1 };
+          return { rows: [], rowCount: 1 };
+        },
+        release() {},
+      };
+    },
+  };
+  const service = createPaystackService(pool, {
+    enabled: true,
+    secretKey: "test_secret",
+    fetchImpl: async (_url, options) => {
+      providerAmount = JSON.parse(options.body).amount;
+      return { ok: true, json: async () => ({ status: true, data: {
+        authorization_url: "https://checkout.example.test/activation",
+        access_code: "activation-access",
+      } }) };
+    },
+  });
+  const result = await service.createCheckout({ id: "driver-45", role: "driver" }, { purpose: "driver_activation" });
+  assert.equal(activationInsert[0].params[1], 45);
+  assert.equal(result.amount, 45);
+  assert.equal(providerAmount, 4500);
+});
