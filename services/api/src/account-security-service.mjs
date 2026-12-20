@@ -2,7 +2,6 @@ import { createHmac, randomBytes } from "node:crypto";
 import { hashPassword } from "./auth-crypto.mjs";
 import { AuthError } from "./auth-service.mjs";
 
-const PURPOSES = new Set(["verify_email", "verify_phone", "password_reset"]);
 const TTL_MS = { verify_email: 30 * 60_000, verify_phone: 5 * 60_000, password_reset: 15 * 60_000 };
 const normalize = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
 
@@ -34,9 +33,18 @@ export function createAccountSecurityService(pool, {
 
   const sendChallenge = async (destination, purpose, token) => {
     if (typeof deliver !== "function") throw new AuthError("Account message delivery is not configured",503);
-    // Never return or log the raw token. Delivery adapters must use HTTPS and
-    // must not persist message bodies or verification links in application logs.
-    await deliver({ destination, purpose, token, expiresInSeconds: TTL_MS[purpose] / 1000 });
+    try {
+      // Delivery adapters must use HTTPS and must not persist message bodies or
+      // verification links in application logs.
+      await deliver({ destination, purpose, token, expiresInSeconds: TTL_MS[purpose] / 1000 });
+    } catch (error) {
+      // A failed send must not leave a live token that the recipient never got.
+      await pool.query(
+        "UPDATE account_security_challenges SET consumed_at=now() WHERE token_hash=$1 AND consumed_at IS NULL",
+        [digest(token)],
+      );
+      throw error;
+    }
   };
 
   return {
@@ -68,32 +76,33 @@ export function createAccountSecurityService(pool, {
       if (result.rowCount) {
         const user = result.rows[0];
         const destination = user.email_verified_at ? user.email : user.phone_verified_at ? user.phone_e164 : null;
-        const purpose = user.email_verified_at ? "password_reset" : "password_reset";
         if (destination) {
-          const token = await issue(user.id,purpose,destination);
-          await sendChallenge(destination,purpose,token);
+          const token = await issue(user.id,"password_reset",destination);
+          await sendChallenge(destination,"password_reset",token);
         }
       }
       return { message: "If the account has a verified recovery destination, a reset message will be sent." };
     },
 
     async consume(rawToken, purpose) {
-      if (!PURPOSES.has(purpose) || typeof rawToken !== "string" || !/^[A-Za-z0-9_-]{40,60}$/.test(rawToken)) {
+      // Password-reset tokens must only be accepted by resetPassword(), which
+      // changes the credential and revokes sessions atomically.
+      if (!["verify_email","verify_phone"].includes(purpose) || typeof rawToken !== "string" || !/^[A-Za-z0-9_-]{40,60}$/.test(rawToken)) {
         throw new AuthError("Invalid or expired security code",400);
       }
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
         const selected = await client.query(
-          "SELECT c.id,c.user_id,c.destination_hash,u.email,u.phone_e164,u.email_verified_at,u.phone_verified_at FROM account_security_challenges c JOIN users u ON u.id=c.user_id WHERE c.token_hash=$1 AND c.purpose=$2 AND c.consumed_at IS NULL AND c.expires_at>now() AND c.attempts<10 FOR UPDATE OF c",
+          "SELECT c.id,c.user_id,c.destination_hash,u.email,u.phone_e164 FROM account_security_challenges c JOIN users u ON u.id=c.user_id WHERE c.token_hash=$1 AND c.purpose=$2 AND c.consumed_at IS NULL AND c.expires_at>now() AND c.attempts<10 FOR UPDATE OF c",
           [digest(rawToken),purpose],
         );
         if (!selected.rowCount) throw new AuthError("Invalid or expired security code",400);
         const challenge = selected.rows[0];
-        const currentDestination = purpose === "verify_email" ? challenge.email
-          : purpose === "verify_phone" ? challenge.phone_e164
-          : challenge.email_verified_at ? challenge.email : challenge.phone_verified_at ? challenge.phone_e164 : null;
+        const currentDestination = purpose === "verify_email" ? challenge.email : challenge.phone_e164;
         if (!currentDestination || digest(normalize(currentDestination)) !== challenge.destination_hash) {
+          await client.query("UPDATE account_security_challenges SET consumed_at=now() WHERE id=$1",[challenge.id]);
+          await client.query("COMMIT");
           throw new AuthError("Invalid or expired security code",400);
         }
         await client.query("UPDATE account_security_challenges SET consumed_at=now() WHERE id=$1 AND consumed_at IS NULL",[challenge.id]);
@@ -123,6 +132,8 @@ export function createAccountSecurityService(pool, {
         const userId = challenge.user_id;
         const currentDestination = challenge.email_verified_at ? challenge.email : challenge.phone_verified_at ? challenge.phone_e164 : null;
         if (!currentDestination || digest(normalize(currentDestination)) !== challenge.destination_hash) {
+          await client.query("UPDATE account_security_challenges SET consumed_at=now() WHERE id=$1",[challenge.id]);
+          await client.query("COMMIT");
           throw new AuthError("Invalid or expired security code",400);
         }
         await client.query("UPDATE account_security_challenges SET consumed_at=now() WHERE id=$1",[challenge.id]);
