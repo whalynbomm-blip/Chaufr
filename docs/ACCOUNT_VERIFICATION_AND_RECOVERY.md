@@ -1,6 +1,6 @@
 # Account verification and password recovery
 
-**Status: not implemented; do not represent an account as email- or phone-verified.** The current authentication service creates a session immediately after registration. It does not prove mailbox/phone ownership and does not provide password reset. This document is a security specification and release gate, not evidence that these flows are live.
+**Status: partially implemented; provider delivery and authorization enforcement remain blocked. Do not represent an account as email- or phone-verified until the full flow is tested.** The current authentication service creates a session immediately after registration. It does not prove mailbox/phone ownership and does not provide password reset. This document is a security specification and release gate, not evidence that these flows are live.
 
 ## Required behavior
 
