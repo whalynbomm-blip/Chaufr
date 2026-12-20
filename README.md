@@ -12,8 +12,8 @@ Chaufr is an independent South African ride-hailing platform developed as a GitH
 ## Approved commercial rules
 
 - Daily driver platform activation fee: **R30**, paid before a driver can go online or view offers.
-- Ordinary trip platform commission: **0%**; the R30 daily driver activation fee is the standard platform charge. Reward rides are separate: 5% platform commission, with 50% of that platform amount payable to the driver through the request workflow.
-- Reward rides: **5% platform commission**; the driver may request the agreed **50% reward-ride earnings payout** through the in-app workflow.
+- Ordinary trip platform commission: **0%**; the R30 daily driver activation fee is the standard platform charge.
+- Reward rides are separate: **5% platform commission**, with **50% of that platform commission** payable to the driver through the request workflow.
 - Reward tickets: one per completed trip; nine tickets unlock an eligible short ride.
 - Fares are fixed and non-negotiable. Preserve the approved fare bands and Saver/Standard/Priority matching rules.
 
@@ -25,20 +25,17 @@ Both Android apps use **MapLibre** with OpenStreetMap data and OSRM road-route e
 
 The repository includes passenger booking/history/rewards, driver offers/trip lifecycle/earnings, one-off and recurring scheduled rides, trusted contacts, SOS event recording, expiring trip-sharing links, route-deviation/unusual-stop heuristics, report/block workflows, ratings, support tickets and owner document-review workflows. These features still require staging and physical-device acceptance. SOS does not dispatch emergency services; manual document review is not an authoritative identity or licence check.
 
-## Current repository state — 14 December 2026 (SAST)
+## Current repository state — 20 December 2026 (SAST)
 
 - Active working branch: `feature/mobile-backend-account-fare-fixes`.
 - Active integration PR: [#2 — Add dedicated passenger booking and driver offer screens](https://github.com/whalynbomm-blip/Chaufr/pull/2). It remains draft, open and unmerged.
-- Latest audited code head: `666da0ade574f207c51aa16de754f34c36397db8`. Subsequent commits through `8e6745ba79238cff1178c5718bbca491db6c2fcd` update documentation only.
-  - [API tests and Docker](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49381783226) — passed.
-  - [Fare-engine/PostgreSQL tests](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49381782983) — PostgreSQL integration tests passed; image build was still finishing at last check.
-  - [Passenger and driver Android debug APK build](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49381783008) — running at last check.
-  - [CodeQL JavaScript and Java/Kotlin](https://github.com/whalynbomm-blip/Chaufr/actions/runs/49381782931) — running at last check.
-  - Shared PostgreSQL-backed rate limiting covers login, registration, route previews, trusted-contact SMS, payment webhooks and public geocoding. Migrations 0033–0034 are documented and committed; their application and live RLS/privilege behavior still require staging verification.
-- Android address search/reverse geocoding now uses the Chaufr API proxy rather than a direct Android call to public Nominatim. The outdated Android certificate-pinning review thread was resolved after confirming that path change. The API restricts upstream requests to Nominatim, rejects redirects, applies timeouts and validates responses. This does not create a static certificate pin for the community-operated upstream; a managed geocoding provider remains a production scaling/security decision.
-- The completion checklist was refreshed with current CI evidence: `docs/core-completion-checklist.md`.
+- Latest audited application-code head: `3c464ee5684ef2b30c0411844cf539778c81136d`. The subsequent commit `63673a751d39eb5aaf7d5be6a2a9749e3e25edbc` adds staging database migration preflight documentation.
+- At application-code head `3c464ee`, all four PR workflows passed: API/PostgreSQL and Docker, fare-engine tests, passenger/driver Android debug builds, and CodeQL JavaScript plus Java/Kotlin. The CodeQL SARIF artifacts inspected for that run contained zero findings. This is not a claim that all security review items or launch risks are closed.
+- The documentation-only commit `63673a7` triggered the API/Docker workflow. Both its Docker build and API/PostgreSQL integration-test jobs passed: [workflow run 50582467678](https://github.com/whalynbomm-blip/Chaufr/actions/runs/50582467678). Android, fare-engine and CodeQL were not rerun by that documentation-only push.
+- Database migrations `0036`–`0039` are committed and covered by disposable PostgreSQL CI tests. They have **not** been applied to live Supabase. Migration `0037` changes global default privileges for the migration role across schemas; inspect the live role, schemas and extensions before considering application. See [the staging database migration preflight](docs/STAGING_DATABASE_MIGRATION_PREFLIGHT.md).
+- Ordinary trips use 0% percentage commission; the R30 daily activation fee is the standard platform charge. Reward rides retain the separate 5% platform commission and 50% driver request rule.
 - Render staging health and live database/RLS state have not been re-verified in this GitHub-only work. No deployment or database migration was performed.
-- Push notifications and emergency SMS still require private provider configuration. Physical-device acceptance, account recovery/phone-email ownership verification, live migration/RLS verification through 0034, signed Android release setup, backup/restore evidence, privacy/legal review and final end-to-end testing remain outstanding.
+- Push notifications and emergency SMS still require private provider configuration. Physical-device acceptance, account recovery/phone-email ownership verification, signed Android release setup, backup/restore evidence, privacy/legal review and final end-to-end testing remain outstanding.
 
 ## Payment policy
 
@@ -46,12 +43,14 @@ Payment processing is deliberately disabled by default in both Android and serve
 
 ## Remaining acceptance and launch gates
 
-1. Install the latest debug APKs on physical passenger and driver devices; test registration/login, permissions and app recovery.
-2. Verify MapLibre tiles, address search, pickup/destination selection, route display, GPS freshness, background tracking and ETA against the staging API.
-3. Complete end-to-end booking, dispatch, offer acceptance, pickup, trip start/completion/cancellation, trip history, earnings, commission and rewards tests.
-4. Verify owner authorization, document approval/rejection, support handling, safety events, trusted-contact verification and trip sharing.
-5. Configure and test Firebase/FCM and optional SMS delivery; configure secure document storage, retention, monitoring, backups and restore drills.
-6. Review account recovery and phone/email ownership verification, POPIA consent/privacy/retention, incident response and South African e-hailing legal readiness.
-7. Produce signed release APKs only after owner keystore setup and final acceptance. Keep production deployment and live payment activation disabled until explicitly approved.
+1. Inspect the live Supabase migration role, schema/search path, global default ACLs and extension placement; take a backup and review the migration preflight before applying migrations.
+2. Verify Render environment values, especially `FARE_COMMISSION_RATE=0`, and recheck staging health/database connectivity before deployment.
+3. Install the latest passenger and driver debug APKs on physical devices; test registration/login, permissions and app recovery.
+4. Verify MapLibre tiles, address search, pickup/destination selection, route display, GPS freshness, background tracking and ETA against the staging API.
+5. Complete end-to-end booking, dispatch, offer acceptance, pickup, trip start/completion/cancellation, trip history, earnings, commission and rewards tests.
+6. Verify owner authorization, document approval/rejection, support handling, safety events, trusted-contact verification and trip sharing.
+7. Configure and test Firebase/FCM and optional SMS delivery; configure secure document storage, retention, monitoring, backups and restore drills.
+8. Review account recovery and phone/email ownership verification, POPIA consent/privacy/retention, incident response and South African e-hailing legal readiness.
+9. Produce signed release APKs only after owner keystore setup and final acceptance. Keep production deployment and live payment activation disabled until explicitly approved.
 
-See `RELEASE_READINESS.md`, `docs/deployment.md`, `docs/owner-deployment-and-acceptance.md`, `docs/POPIA-and-e-hailing-readiness.md`, `docs/staging-acceptance-scenarios.md`, `docs/incident-response-runbook.md`, `docs/privacy-retention-checklist.md`, `docs/initial-backend-security-review.md` and `services/api/README.md` for detailed operating guidance. Never commit API keys, signing keys, bank details or real identity documents.
+See `RELEASE_READINESS.md`, `docs/deployment.md`, `docs/owner-deployment-and-acceptance.md`, `docs/POPIA-and-e-hailing-readiness.md`, `docs/staging-acceptance-scenarios.md`, `docs/incident-response-runbook.md`, `docs/privacy-retention-checklist.md`, `docs/initial-backend-security-review.md`, `docs/STAGING_DATABASE_MIGRATION_PREFLIGHT.md` and `services/api/README.md` for detailed operating guidance. Never commit API keys, signing keys, bank details or real identity documents.
