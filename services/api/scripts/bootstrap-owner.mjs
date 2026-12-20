@@ -1,5 +1,6 @@
 import { Pool } from "pg";
 import { hashPassword } from "../src/auth-crypto.mjs";
+import { databaseTlsEnabled } from "../src/database.mjs";
 
 const email = String(process.env.OWNER_BOOTSTRAP_EMAIL ?? "").trim().toLowerCase();
 const displayName = String(process.env.OWNER_BOOTSTRAP_DISPLAY_NAME ?? "").trim();
@@ -14,7 +15,13 @@ if (displayName.length < 2 || displayName.length > 80) throw new Error("OWNER_BO
 if (password.length < 12 || password.length > 128) throw new Error("OWNER_BOOTSTRAP_PASSWORD must be 12–128 characters.");
 
 const passwordHash = await hashPassword(password);
-const pool = new Pool({ connectionString: databaseUrl, ssl: process.env.DB_SSL === "true" ? { rejectUnauthorized: true } : false, max: 1 });
+const pool = new Pool({
+  connectionString: databaseUrl,
+  ssl: databaseTlsEnabled() ? { rejectUnauthorized: true } : false,
+  max: 1,
+  connectionTimeoutMillis: 5_000,
+  statement_timeout: 15_000,
+});
 const lockId = 73824119;
 try {
   const client = await pool.connect();
