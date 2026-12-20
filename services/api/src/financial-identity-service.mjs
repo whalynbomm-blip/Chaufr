@@ -443,7 +443,7 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
       configured();
       if (driver?.role !== "driver") throw new AuthError("Driver account required", 403);
       const verifiedContact = await pool.query(
-        "SELECT email_verified_at,phone_verified_at FROM users WHERE id=$1 AND status='active'",
+        "SELECT email_verified_at,phone_verified_at FROM users WHERE id=$1",
         [driver.id],
       );
       if (!verifiedContact.rowCount || (!verifiedContact.rows[0].email_verified_at && !verifiedContact.rows[0].phone_verified_at)) {
