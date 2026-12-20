@@ -8,7 +8,8 @@
     "start": "node src/server.mjs",
     "dev": "node --watch src/server.mjs",
     "test": "node --test",
-    "bootstrap-owner": "node scripts/bootstrap-owner.mjs"
+    "bootstrap-owner": "node scripts/bootstrap-owner.mjs",
+    "migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
     "pg": "^8.16.3"
