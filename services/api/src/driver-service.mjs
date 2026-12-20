@@ -201,12 +201,17 @@ export function createDriverService(pool, encryptionKey = process.env.VEHICLE_DA
         transactionOpen = true;
         // Serialize presence changes with verification uploads/reviews and owner suspension.
         const profile = await client.query(
-          "SELECT verification_status FROM driver_profiles WHERE user_id = $1 FOR UPDATE",
+          "SELECT dp.verification_status,u.email_verified_at,u.phone_verified_at " +
+          "FROM driver_profiles dp JOIN users u ON u.id=dp.user_id " +
+          "WHERE dp.user_id = $1 FOR UPDATE OF dp",
           [user.id],
         );
         if (!profile.rowCount) throw new AuthError("Driver profile not found", 404);
 
         if (input.isOnline) {
+          if (!profile.rows[0].email_verified_at && !profile.rows[0].phone_verified_at) {
+            throw new AuthError("Verify your email address or phone number before going online", 403);
+          }
           const activation = await client.query(
             "SELECT 1 FROM driver_daily_activations " +
             "WHERE driver_user_id = $1 AND operating_date = (now() AT TIME ZONE 'Africa/Johannesburg')::date " +

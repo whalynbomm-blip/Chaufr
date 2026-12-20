@@ -835,3 +835,26 @@ test("existing driver activation checkout preserves its original amount after ow
   assert.equal(providerCalls, 0);
   assert.equal(statements.some(sql => sql.startsWith("UPDATE driver_daily_activations SET amount=")), false);
 });
+
+test("unverified drivers cannot create or change payout accounts", async () => {
+  let providerCalls = 0;
+  const pool = {
+    async query(sql) {
+      assert.match(String(sql), /email_verified_at,phone_verified_at/);
+      return { rowCount: 1, rows: [{ email_verified_at: null, phone_verified_at: null }] };
+    },
+  };
+  const service = createPaystackService(pool, {
+    enabled: true,
+    secretKey: "test_secret",
+    fetchImpl: async () => { providerCalls += 1; throw new Error("Provider must not be called"); },
+  });
+  await assert.rejects(
+    () => service.setPayoutAccount(
+      { id: "55555555-5555-4555-8555-555555555555", role: "driver" },
+      { accountNumber: "12345678", accountHolderName: "Test Driver", bankCode: "123456", bankName: "Test Bank" },
+    ),
+    (error) => error.status === 403 && /Verify your email address or phone number/.test(error.message),
+  );
+  assert.equal(providerCalls, 0, "payout recipient must not be created for an unverified account");
+});

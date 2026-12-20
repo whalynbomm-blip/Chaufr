@@ -52,6 +52,8 @@ export function validateProductionEnvironment(env = process.env) {
     throw new Error("Live Paystack payments require explicit owner launch approval");
   }
 
+  if (String(env.ACCOUNT_SECURITY_TOKEN_SECRET ?? "").trim() && Buffer.byteLength(env.ACCOUNT_SECURITY_TOKEN_SECRET, "utf8") < 32) throw new Error("ACCOUNT_SECURITY_TOKEN_SECRET must contain at least 32 bytes");
+
   const firebaseConfigured = Boolean(String(env.FIREBASE_SERVICE_ACCOUNT_JSON ?? "").trim());
   if (firebaseConfigured) {
     let firebase;

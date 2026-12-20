@@ -80,6 +80,11 @@ test("driver activation gates access and accepted trips retain a locked fare", {
 
     await pool.query("UPDATE driver_profiles SET verification_status = 'verified' WHERE user_id = $1", [account.user.id]);
     await pool.query("UPDATE vehicles SET status = 'approved' WHERE id = $1", [submitted.vehicle.id]);
+    await assert.rejects(
+      () => drivers.setPresence(account.user, { isOnline: true, latitude: -33.9, longitude: 18.4 }),
+      (error) => error.status === 403 && /Verify your email address or phone number/.test(error.message),
+    );
+    await pool.query("UPDATE users SET phone_verified_at = now() WHERE id = $1", [account.user.id]);
     for (const documentType of ["vehicle_roadworthy", "vehicle_operating_licence"]) {
       await pool.query(
         "INSERT INTO driver_verification_documents " +

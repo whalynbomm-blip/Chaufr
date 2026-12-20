@@ -78,3 +78,8 @@ Resolve any returned trips through an authorised operational review; do not auto
 - Never store real credentials, bank account numbers, or identity documents in Git.
 - Never expose the PostgreSQL connection string or a Supabase secret/service-role key in either mobile app. The apps call the Chaufr API over HTTPS.
 - Keep the Data API inaccessible to client roles unless a reviewed use case and ownership-specific RLS policies are deliberately added. RLS is defense in depth; it does not replace API authorization.
+
+
+## Migration 0040 account security challenges
+
+Migration 0040 adds email/phone verification timestamps and a private challenge table for one-time account verification and password recovery. The API stores HMAC digests of 256-bit random tokens, expires challenges by purpose, consumes them transactionally, and revokes all active sessions in the same transaction as a successful password reset. The migration is not applied to live staging. The delivery adapter is intentionally not configured by default; verification and recovery endpoints return 503 until a real, tested delivery provider and `ACCOUNT_SECURITY_TOKEN_SECRET` are configured. Do not enable account recovery with a logging or test-only delivery adapter in production.
