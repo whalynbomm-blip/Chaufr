@@ -19,7 +19,7 @@ Migrations 0036–0039 are committed and tested on disposable PostgreSQL, but ar
 
 ### 2. Email/phone verification and password recovery — PARTIALLY IMPLEMENTED; DELIVERY GATED
 Registration still creates a session without proving control of the supplied email or phone. Migration 0040 and the API now contain single-use HMAC-digested challenge handling, verification/reset endpoints, and transactional password reset with session revocation. These routes remain disabled until a real delivery adapter and ACCOUNT_SECURITY_TOKEN_SECRET are configured and staging tests pass.
-**Required:** implement single-use hashed verification and reset tokens, expiry, atomic consumption, abuse controls, verified-destination change flow, provider delivery, and password-reset revocation of all sessions. See [Account verification and recovery](ACCOUNT_VERIFICATION_AND_RECOVERY.md). Keep this a launch blocker until staging end-to-end tests pass.
+**Required:** configure and test a real delivery provider, enforce verification before sensitive operations, add verified-destination change flow, and run staging end-to-end tests for expiry, replay, delivery failures and account enumeration. See [Account verification and recovery](ACCOUNT_VERIFICATION_AND_RECOVERY.md). Keep this a launch blocker until staging end-to-end tests pass.
 
 ### 3. Production document and backup security — NOT VERIFIED
 The source contains encrypted driver-document handling and owner-only access checks, but repository review cannot prove deployed bucket privacy, key custody, backup retention or restore capability.
