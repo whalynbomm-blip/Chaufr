@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyMigrations, databaseTlsEnabled, getPendingMigrations } from "./database.mjs";
+import { applyMigrations, assertMigrationLedger, databaseTlsEnabled, getPendingMigrations } from "./database.mjs";
 
 test("database connections require TLS in production and allow explicit staging TLS", () => {
   assert.equal(databaseTlsEnabled({ NODE_ENV: "production", DB_SSL: "false" }), true);
@@ -355,4 +355,24 @@ test("PostgreSQL migrations create the Chaufr schema and run idempotently", {
     await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
     await admin.end();
   }
+});
+
+test("migration ledger validation follows the active PostgreSQL search_path", async () => {
+  let sql;
+  const pool = {
+    async query(statement) {
+      sql = statement;
+      return { rows: [{ migration_ledger: "chaufr_test.schema_migrations" }] };
+    },
+  };
+  assert.equal(await assertMigrationLedger(pool), true);
+  assert.match(sql, /to_regclass\('schema_migrations'\)/);
+  assert.doesNotMatch(sql, /public\.schema_migrations/);
+});
+
+test("migration ledger validation fails closed when the active search_path has no ledger", async () => {
+  await assert.rejects(
+    () => assertMigrationLedger({ async query() { return { rows: [{ migration_ledger: null }] }; } }),
+    /missing from the active search_path/,
+  );
 });

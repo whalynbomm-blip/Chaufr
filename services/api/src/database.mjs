@@ -64,6 +64,18 @@ export async function applyMigrations(pool, directory = migrationsDirectory) {
   }
 }
 
+export async function assertMigrationLedger(pool) {
+  // Match the unqualified schema_migrations queries used by the migration
+  // runner: resolve the ledger through this connection's active search_path.
+  const ledger = await pool.query(
+    "SELECT to_regclass('schema_migrations') AS migration_ledger",
+  );
+  if (!ledger.rows[0]?.migration_ledger) {
+    throw new Error("Database migration ledger is missing from the active search_path. Run the reviewed migration command before starting Chaufr.");
+  }
+  return true;
+}
+
 export function databaseTlsEnabled(env = process.env) {
   return env.NODE_ENV === "production" || env.DB_SSL === "true";
 }
@@ -85,12 +97,7 @@ export async function connectDatabase({
 
   try {
     await pool.query("SELECT 1");
-    const ledger = await pool.query(
-      "SELECT to_regclass('public.schema_migrations') AS migration_ledger",
-    );
-    if (!ledger.rows[0]?.migration_ledger) {
-      throw new Error("Database migration ledger is missing. Run the reviewed migration command before starting Chaufr.");
-    }
+    await assertMigrationLedger(pool);
     const pending = await getPendingMigrations(pool);
     if (pending.length) {
       throw new Error(

@@ -417,3 +417,52 @@ test("recurring ride rejects invalid date ranges and scheduling inputs before da
   }
   assert.equal(databaseWrites, 0);
 });
+
+
+test("scheduled ordinary rides store the commission rate actually used by the fare quote", async () => {
+  const tripInsert = [];
+  let connections = 0;
+  const client = {
+    async query(sql, params = []) {
+      const query = String(sql);
+      if (query.startsWith("INSERT INTO trips")) {
+        tripInsert.push({ query, params });
+        return { rowCount: 1, rows: [{ id: tripId }] };
+      }
+      if (query.startsWith("UPDATE scheduled_rides SET status='dispatching'")) return { rowCount: 1, rows: [{ id: "scheduled-commission" }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() {},
+  };
+  const pool = {
+    async query(sql) {
+      const query = String(sql);
+      if (query.startsWith("SELECT id,passenger_user_id,scheduled_for")) return {
+        rowCount: 1,
+        rows: [{
+          id: "scheduled-commission", passenger_user_id: passengerId,
+          scheduled_for: new Date(Date.now() + 60_000), pickup_label: "Pinelands",
+          destination_label: "Cape Town CBD",
+          origin: { latitude: -33.93, longitude: 18.51 },
+          destination: { latitude: -33.92, longitude: 18.42 },
+          route_quote_token: JSON.stringify({
+            route: { distanceKm: 5, durationMinutes: 15, encodedPolyline: "route", trafficAware: false },
+            fare: { passengerTotal: 100, pricingMode: "duration-traffic-v1", fareRuleVersion: "test", currency: "ZAR",
+              breakdown: { driverEarnings: 100, platformCommission: 0 } },
+          }),
+          vehicle_category: "standard", service_tier: "standard", redeem_reward: false,
+        }],
+      };
+      return { rowCount: 0, rows: [] };
+    },
+    async connect() {
+      connections += 1;
+      if (connections === 1) return client;
+      throw new Error("dispatch intentionally unavailable in this unit test");
+    },
+  };
+  const result = await createMobilityService(pool, null).processDueScheduledRides();
+  assert.equal(tripInsert.length, 1);
+  assert.equal(tripInsert[0].params[11], 0);
+  assert.equal(result.dispatched[0].retryPending, true);
+});

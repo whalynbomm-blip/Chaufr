@@ -89,7 +89,7 @@ export function createMobilityService(pool, routesService, pushService = null, s
     const result = await client.query(
       "INSERT INTO trips (passenger_user_id,status,pickup_label,destination_label,distance_km,duration_minutes,quoted_total,passenger_payable,driver_earnings,platform_commission,quote_inputs,quote_expires_at,traffic_level,fare_snapshot,commission_rate) " +
       "VALUES ($1,'requested',$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,now()+interval '5 minutes','normal',$11::jsonb,$12) RETURNING id",
-      [passengerId,payload.pickupLabel,payload.destinationLabel,snapshot.distanceKm,snapshot.durationMinutes,regularFare,payload.redeemReward?0:regularFare,earnings,commission,JSON.stringify(snapshot),JSON.stringify(snapshot),payload.redeemReward?0.05:0.12],
+      [passengerId,payload.pickupLabel,payload.destinationLabel,snapshot.distanceKm,snapshot.durationMinutes,regularFare,payload.redeemReward?0:regularFare,earnings,commission,JSON.stringify(snapshot),JSON.stringify(snapshot),regularFare > 0 ? Number((commission / regularFare).toFixed(8)) : 0],
     );
     return result.rows[0].id;
   }
