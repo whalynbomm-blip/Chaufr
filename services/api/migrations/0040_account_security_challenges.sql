@@ -1,5 +1,8 @@
 -- Single-use account verification and password recovery challenges.
 -- Raw tokens are never persisted. A keyed HMAC digest is stored by the API.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified_at TIMESTAMPTZ;
+
 CREATE TABLE IF NOT EXISTS account_security_challenges (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
