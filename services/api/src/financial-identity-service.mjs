@@ -92,7 +92,7 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
         if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new AuthError("Invalid payment amount");
 
         const existing = await client.query(
-          "SELECT id,provider_reference,checkout_url,checkout_access_code,expires_at FROM payment_intents " +
+          "SELECT id,provider_reference,checkout_url,checkout_access_code,expires_at,amount_minor FROM payment_intents " +
           "WHERE user_id=$1 AND purpose=$2 AND COALESCE(trip_id,'00000000-0000-0000-0000-000000000000'::uuid)=COALESCE($3,'00000000-0000-0000-0000-000000000000'::uuid) " +
           "AND COALESCE(activation_id,'00000000-0000-0000-0000-000000000000'::uuid)=COALESCE($4,'00000000-0000-0000-0000-000000000000'::uuid) " +
           "AND status='pending' ORDER BY created_at DESC LIMIT 1",
@@ -101,12 +101,25 @@ export function createPaystackService(pool, { secretKey = process.env.PAYSTACK_S
         if (existing.rowCount) {
           const pending = existing.rows[0];
           if (pending.checkout_url && pending.expires_at && new Date(pending.expires_at).getTime() > Date.now()) {
-            return { intentId:pending.id,reference:pending.provider_reference,checkoutUrl:pending.checkout_url,accessCode:pending.checkout_access_code,amount,currency:"ZAR" };
+            // A saved checkout keeps its original amount even if the owner
+            // changes the daily fee after that checkout was initialized.
+            return { intentId:pending.id,reference:pending.provider_reference,checkoutUrl:pending.checkout_url,accessCode:pending.checkout_access_code,amount:Number(pending.amount_minor)/100,currency:"ZAR" };
           }
           // Never ignore an expired pending intent: the provider may still report
           // a late successful payment. Reconciliation must settle or explicitly
           // void it before another payable intent can be created.
           throw new AuthError("A previous payment is unresolved or expired. Do not pay again; contact Chaufr support for reconciliation.", 409);
+        }
+
+        if (purpose === "driver_activation") {
+          // No unresolved checkout exists, so this pending activation can safely
+          // adopt the current owner-managed fee before a new intent is created.
+          const refreshed = await client.query(
+            "UPDATE driver_daily_activations SET amount=$2,updated_at=now() WHERE id=$1 AND status='pending' RETURNING amount",
+            [activationId, amount],
+          );
+          if (!refreshed.rowCount) throw new AuthError("Today's driver activation is no longer payable. Refresh your activation status.", 409);
+          amount = Number(refreshed.rows[0].amount);
         }
 
         const reference = "chf_" + randomBytes(18).toString("hex");
