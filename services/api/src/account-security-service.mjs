@@ -85,11 +85,17 @@ export function createAccountSecurityService(pool, {
       try {
         await client.query("BEGIN");
         const selected = await client.query(
-          "SELECT id,user_id FROM account_security_challenges WHERE token_hash=$1 AND purpose=$2 AND consumed_at IS NULL AND expires_at>now() AND attempts<10 FOR UPDATE",
+          "SELECT c.id,c.user_id,c.destination_hash,u.email,u.phone_e164,u.email_verified_at,u.phone_verified_at FROM account_security_challenges c JOIN users u ON u.id=c.user_id WHERE c.token_hash=$1 AND c.purpose=$2 AND c.consumed_at IS NULL AND c.expires_at>now() AND c.attempts<10 FOR UPDATE OF c",
           [digest(rawToken),purpose],
         );
         if (!selected.rowCount) throw new AuthError("Invalid or expired security code",400);
         const challenge = selected.rows[0];
+        const currentDestination = purpose === "verify_email" ? challenge.email
+          : purpose === "verify_phone" ? challenge.phone_e164
+          : challenge.email_verified_at ? challenge.email : challenge.phone_verified_at ? challenge.phone_e164 : null;
+        if (!currentDestination || digest(normalize(currentDestination)) !== challenge.destination_hash) {
+          throw new AuthError("Invalid or expired security code",400);
+        }
         await client.query("UPDATE account_security_challenges SET consumed_at=now() WHERE id=$1 AND consumed_at IS NULL",[challenge.id]);
         if (purpose === "verify_email") await client.query("UPDATE users SET email_verified_at=now(),updated_at=now() WHERE id=$1",[challenge.user_id]);
         if (purpose === "verify_phone") await client.query("UPDATE users SET phone_verified_at=now(),updated_at=now() WHERE id=$1",[challenge.user_id]);
@@ -109,12 +115,17 @@ export function createAccountSecurityService(pool, {
       try {
         await client.query("BEGIN");
         const selected = await client.query(
-          "SELECT id,user_id FROM account_security_challenges WHERE token_hash=$1 AND purpose='password_reset' AND consumed_at IS NULL AND expires_at>now() AND attempts<10 FOR UPDATE",
+          "SELECT c.id,c.user_id,c.destination_hash,u.email,u.phone_e164,u.email_verified_at,u.phone_verified_at FROM account_security_challenges c JOIN users u ON u.id=c.user_id WHERE c.token_hash=$1 AND c.purpose='password_reset' AND c.consumed_at IS NULL AND c.expires_at>now() AND c.attempts<10 FOR UPDATE OF c",
           [digest(rawToken)],
         );
         if (!selected.rowCount) throw new AuthError("Invalid or expired security code",400);
-        const { id,user_id:userId } = selected.rows[0];
-        await client.query("UPDATE account_security_challenges SET consumed_at=now() WHERE id=$1",[id]);
+        const challenge = selected.rows[0];
+        const userId = challenge.user_id;
+        const currentDestination = challenge.email_verified_at ? challenge.email : challenge.phone_verified_at ? challenge.phone_e164 : null;
+        if (!currentDestination || digest(normalize(currentDestination)) !== challenge.destination_hash) {
+          throw new AuthError("Invalid or expired security code",400);
+        }
+        await client.query("UPDATE account_security_challenges SET consumed_at=now() WHERE id=$1",[challenge.id]);
         await client.query("UPDATE users SET password_hash=$1,updated_at=now() WHERE id=$2",[passwordHash,userId]);
         await client.query("UPDATE auth_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",[userId]);
         await client.query("UPDATE account_security_challenges SET consumed_at=now() WHERE user_id=$1 AND consumed_at IS NULL",[userId]);
