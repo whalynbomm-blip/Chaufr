@@ -9,6 +9,18 @@ test("database connections require TLS in production and allow explicit staging 
   assert.equal(databaseTlsEnabled({ NODE_ENV: "test" }), false);
 });
 
+test("pending migration discovery fails closed when the ledger references a missing migration file", async () => {
+  const pool = {
+    query: async () => ({
+      rows: [{ filename: "9999_removed_migration.sql" }],
+    }),
+  };
+  await assert.rejects(
+    () => getPendingMigrations(pool),
+    /missing from this release.*never delete or rename an applied migration/i,
+  );
+});
+
 test("pending migration discovery excludes entries already recorded in the ledger", async () => {
   const pool = {
     query: async () => ({
