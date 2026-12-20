@@ -203,7 +203,9 @@ export function createDriverService(pool, encryptionKey = process.env.VEHICLE_DA
         transactionOpen = true;
         // Serialize presence changes with verification uploads/reviews and owner suspension.
         const profile = await client.query(
-          "SELECT verification_status FROM driver_profiles WHERE user_id = $1 FOR UPDATE",
+          "SELECT dp.verification_status,u.email_verified_at,u.phone_verified_at " +
+          "FROM driver_profiles dp JOIN users u ON u.id=dp.user_id " +
+          "WHERE dp.user_id = $1 FOR UPDATE OF dp",
           [user.id],
         );
         if (!profile.rowCount) throw new AuthError("Driver profile not found", 404);
