@@ -1,12 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyMigrations, databaseTlsEnabled } from "./database.mjs";
+import { applyMigrations, databaseTlsEnabled, getPendingMigrations } from "./database.mjs";
 
 test("database connections require TLS in production and allow explicit staging TLS", () => {
   assert.equal(databaseTlsEnabled({ NODE_ENV: "production", DB_SSL: "false" }), true);
   assert.equal(databaseTlsEnabled({ NODE_ENV: "production" }), true);
   assert.equal(databaseTlsEnabled({ NODE_ENV: "test", DB_SSL: "true" }), true);
   assert.equal(databaseTlsEnabled({ NODE_ENV: "test" }), false);
+});
+
+test("pending migration discovery excludes entries already recorded in the ledger", async () => {
+  const pool = {
+    query: async () => ({
+      rows: [
+        { filename: "0001_initial_schema.sql" },
+        { filename: "0003_auth_sessions.sql" },
+      ],
+    }),
+  };
+  const pending = await getPendingMigrations(pool);
+  assert.ok(!pending.includes("0001_initial_schema.sql"));
+  assert.ok(!pending.includes("0003_auth_sessions.sql"));
+  assert.ok(pending.includes("0039_revoke_client_schema_create_privileges.sql"));
+  assert.deepEqual(pending, [...pending].sort());
 });
 
 const databaseUrl = process.env.DATABASE_URL;
