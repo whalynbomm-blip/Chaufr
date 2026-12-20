@@ -16,6 +16,12 @@ export async function getPendingMigrations(pool, directory = migrationsDirectory
     "SELECT filename FROM schema_migrations ORDER BY filename",
   );
   const applied = new Set(result.rows.map((row) => row.filename));
+  const unknown = [...applied].filter((filename) => !filenames.includes(filename));
+  if (unknown.length) {
+    throw new Error(
+      `Database migration ledger contains migration(s) missing from this release: ${unknown.join(", ")}. Restore the original migration files; never delete or rename an applied migration.`,
+    );
+  }
   return filenames.filter((filename) => !applied.has(filename));
 }
 
