@@ -776,6 +776,7 @@ test("driver activation checkout charges the current owner-configured daily fee"
           if (query.includes("SELECT email FROM users")) return { rows: [{ email: "driver@example.test" }], rowCount: 1 };
           if (query.includes("SELECT id,provider_reference,checkout_url")) return { rows: [], rowCount: 0 };
           if (query.includes("INSERT INTO payment_intents")) return { rows: [{ id: "intent-45" }], rowCount: 1 };
+          if (query.includes("UPDATE driver_daily_activations SET amount=")) return { rows: [{ amount: params[1] }], rowCount: 1 };
           if (query.includes("UPDATE payment_intents SET checkout_url")) return { rows: [], rowCount: 1 };
           return { rows: [], rowCount: 1 };
         },
