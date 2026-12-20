@@ -35,7 +35,15 @@ The API applies pending SQL migrations in filename order at startup when `DATABA
 - `0038` — normalizes any saved owner pricing configuration to zero ordinary-trip percentage commission, preserving the approved R30 daily-fee-only model. Reward-ride commission remains separately fixed at 5%.
 - `0039` — revokes schema-level `CREATE` from `PUBLIC`, `anon` and `authenticated` in the active migration schema while preserving schema `USAGE` for API tooling.
 
-### Migration 0028 deployment check
+## Staging migration safety gate
+
+**Do not apply migrations `0036`–`0039` to live Supabase solely because CI passed.** The CI migration tests use a disposable PostgreSQL instance and do not reproduce the full Supabase role, schema and extension environment.
+
+In particular, migration `0037` changes global default privileges for the role executing migrations across schemas, not only the Chaufr application schema. Before applying any of these migrations, complete the read-only role/schema/ACL/extension/pricing preflight, confirm a restorable backup, and review the go/no-go conditions in [the staging database migration preflight](../../docs/STAGING_DATABASE_MIGRATION_PREFLIGHT.md). If the migration role is shared with Supabase-managed objects or another application, stop and use a dedicated application migration owner or an explicitly reviewed ACL plan.
+
+The migrations are committed and covered by PostgreSQL CI; **they have not been applied to the live staging database**. Record the migration ledger and verify RLS, object grants, default ACLs and application behavior after an approved staging run.
+
+## Migration 0028 deployment check
 
 Migration 0028 intentionally stops without changing trip records if any driver already has more than one trip in `accepted`, `driver_arriving` or `in_progress` status. Before applying it to an existing database, run:
 
@@ -60,6 +68,3 @@ Resolve any returned trips through an authorised operational review; do not auto
 - Never store real credentials, bank account numbers, or identity documents in Git.
 - Never expose the PostgreSQL connection string or a Supabase secret/service-role key in either mobile app. The apps call the Chaufr API over HTTPS.
 - Keep the Data API inaccessible to client roles unless a reviewed use case and ownership-specific RLS policies are deliberately added. RLS is defense in depth; it does not replace API authorization.
-
-
-**Staging gate:** migration `0037` changes global default privileges for the role executing migrations, across schemas. Before applying `0036`–`0039` to Supabase, inspect that role and verify the effect on Supabase-managed schemas and extensions. The migrations are committed but have not been applied to staging.
