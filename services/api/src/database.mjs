@@ -4,6 +4,21 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const migrationsDirectory = fileURLToPath(new URL("../migrations/", import.meta.url));
 const MIGRATION_LOCK_ID = 73_628_104;
 
+export async function listMigrations(directory = migrationsDirectory) {
+  return (await readdir(directory))
+    .filter((name) => /^\\d+_[a-z0-9_-]+\\.sql$/i.test(name))
+    .sort();
+}
+
+export async function getPendingMigrations(pool, directory = migrationsDirectory) {
+  const filenames = await listMigrations(directory);
+  const result = await pool.query(
+    "SELECT filename FROM schema_migrations ORDER BY filename",
+  );
+  const applied = new Set(result.rows.map((row) => row.filename));
+  return filenames.filter((filename) => !applied.has(filename));
+}
+
 export async function applyMigrations(pool, directory = migrationsDirectory) {
   const client = await pool.connect();
   try {
@@ -13,10 +28,7 @@ export async function applyMigrations(pool, directory = migrationsDirectory) {
       applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`);
 
-    const filenames = (await readdir(directory))
-      .filter((name) => /^\d+_[a-z0-9_-]+\.sql$/i.test(name))
-      .sort();
-
+    const filenames = await listMigrations(directory);
     for (const filename of filenames) {
       const existing = await client.query(
         "SELECT 1 FROM schema_migrations WHERE filename = $1",
@@ -47,8 +59,6 @@ export async function applyMigrations(pool, directory = migrationsDirectory) {
 }
 
 export function databaseTlsEnabled(env = process.env) {
-  // Production database traffic must always use certificate-validated TLS.
-  // DB_SSL=true also enables TLS for staging/development; production cannot opt out.
   return env.NODE_ENV === "production" || env.DB_SSL === "true";
 }
 
@@ -69,7 +79,18 @@ export async function connectDatabase({
 
   try {
     await pool.query("SELECT 1");
-    await applyMigrations(pool);
+    const ledger = await pool.query(
+      "SELECT to_regclass('public.schema_migrations') AS migration_ledger",
+    );
+    if (!ledger.rows[0]?.migration_ledger) {
+      throw new Error("Database migration ledger is missing. Run the reviewed migration command before starting Chaufr.");
+    }
+    const pending = await getPendingMigrations(pool);
+    if (pending.length) {
+      throw new Error(
+        `Database has ${pending.length} pending migration(s): ${pending.join(", ")}. Startup never applies migrations. Review the migration preflight and run npm run migrate explicitly.`,
+      );
+    }
     return pool;
   } catch (error) {
     await pool.end();
