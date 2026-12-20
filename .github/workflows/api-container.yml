@@ -5,10 +5,14 @@ on:
     branches:
       - main
       - feature/mobile-backend-account-fare-fixes
+      - fix/audit-migration-safety
+      - fix/platform-wide-code-audit
   pull_request:
     branches:
       - main
       - feature/mobile-backend-account-fare-fixes
+      - fix/audit-migration-safety
+      - fix/platform-wide-code-audit
 
 permissions:
   contents: read
