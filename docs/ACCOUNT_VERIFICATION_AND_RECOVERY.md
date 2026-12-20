@@ -37,6 +37,7 @@ The delivery adapter must be provider-neutral and fail closed when no provider i
 
 ## Current Chaufr status
 - Existing password hashing, opaque hashed bearer tokens, session expiry/revocation and login throttling remain useful controls.
-- Registration currently issues a session without verifying the supplied destination.
-- Email/phone ownership verification and password recovery are not implemented in the current authentication service.
-- No provider credentials or live delivery configuration are present in this repository context. This work therefore remains a launch blocker until implemented, provider-configured and tested end to end.
+- Registration still issues a session without verifying the supplied destination.
+- Migration 0040 and `account-security-service.mjs` now implement HMAC-digested, single-use challenges, purpose-specific expiry, generic recovery responses, and password reset with transactional session revocation.
+- HTTP request/confirm endpoints are present. They remain fail-closed with HTTP 503 until `ACCOUNT_SECURITY_TOKEN_SECRET` and a real delivery adapter are supplied. No provider credentials or live delivery configuration are present in this repository context.
+- Verification is not yet enforced as a prerequisite for login, driver activation, payout changes or other sensitive operations; that authorization gate must be implemented and tested before launch.
