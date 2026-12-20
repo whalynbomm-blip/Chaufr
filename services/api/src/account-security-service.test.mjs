@@ -59,6 +59,25 @@ test("account recovery uses delivered one-time tokens and revokes every session"
       [account.user.id],
     );
     assert.ok(failedChallenge.rows[0]?.consumed_at, "a token must be invalidated when delivery fails");
+
+    const attemptSecurity = createAccountSecurityService(pool, {
+      secret: "test-account-security-secret-at-least-32-bytes",
+      deliver: async (message) => deliveries.push(message),
+    });
+    await attemptSecurity.requestVerification(account.user.email, "verify_email");
+    const verificationToken = deliveries.at(-1).token;
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await assert.rejects(
+        () => attemptSecurity.consume(verificationToken, "verify_phone"),
+        /Invalid or expired/,
+      );
+    }
+    const exhausted = await pool.query(
+      "SELECT attempts,consumed_at FROM account_security_challenges WHERE user_id=$1 AND purpose='verify_email' ORDER BY created_at DESC LIMIT 1",
+      [account.user.id],
+    );
+    assert.equal(exhausted.rows[0].attempts, 10);
+    assert.ok(exhausted.rows[0].consumed_at, "ten wrong-purpose attempts must consume the challenge");
   } finally {
     await pool.end();
     await admin.query('DROP SCHEMA "' + schema + '" CASCADE');
